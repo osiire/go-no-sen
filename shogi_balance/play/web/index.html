@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後の先ルール体験</title>
+<style>
+  :root { --cs: min(10vw, 52px); --ink: #2b2118; --accent: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; color: var(--ink); background: #f6f1e7; }
+  main { max-width: 900px; margin: 0 auto; padding: 12px 10px 40px; }
+  .play { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .left { flex: 0 0 auto; max-width: 100%; }
+  #kifu { flex: 1 1 200px; min-width: 200px; max-width: 320px; background: #fff9ec; border: 1px solid #dccfb4; border-radius: 6px; padding: 8px; font-size: .88rem; }
+  #kifu h2 { font-size: .95rem; margin: 0 0 6px; }
+  #kifu ol { list-style: none; margin: 0; padding: 0; max-height: calc(var(--cs) * 9 + 60px); overflow-y: auto; }
+  #kifu li { padding: 3px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; }
+  #kifu li:hover { background: #f0e2bd; }
+  #kifu li.cur { background: #f2e08a; font-weight: 700; }
+  #kifu li.bonus { color: #8e2a20; }
+  #kifu li.sep { cursor: default; font-size: .78rem; color: #6b5d4b; background: #efe6cf; justify-content: center; }
+  #kifu li .n { width: 2.2em; text-align: right; color: #6b5d4b; }
+  #kifu .vbar { margin: 6px 0; padding: 6px; background: #fdecea; border-radius: 4px; }
+  #kifu .vbar button { padding: 4px 10px; margin: 2px 4px 2px 0; }
+  h1 { font-size: 1.25rem; margin: 6px 0 2px; }
+  .sub { font-size: .85rem; color: #6b5d4b; margin: 0 0 10px; }
+  details { background: #fff9ec; border: 1px solid #dccfb4; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; font-size: .88rem; line-height: 1.6; }
+  summary { cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid #8a6d3b; background: #f0d9a0; color: var(--ink); cursor: pointer; }
+  button:hover { background: #ecc980; }
+  button.primary { background: var(--accent); border-color: #8e2a20; color: #fff; }
+  button.sel { outline: 3px solid #2e7d32; }
+  button:disabled { opacity: .45; cursor: default; }
+  #msg { min-height: 3.4em; padding: 8px 10px; background: #fff; border-left: 5px solid #8a6d3b; border-radius: 4px; margin: 8px 0; line-height: 1.55; }
+  #msg.bad { border-color: var(--accent); background: #fdecea; }
+  #msg.good { border-color: #2e7d32; background: #eaf6ea; }
+  #phase { font-size: .8rem; color: #6b5d4b; }
+  .hand { display: flex; gap: 6px; align-items: center; min-height: calc(var(--cs) * .95); flex-wrap: wrap; padding: 2px 4px; }
+  .hand .label { font-size: .75rem; color: #6b5d4b; width: 3.4em; }
+  .chip { position: relative; width: calc(var(--cs) * .85); height: calc(var(--cs) * .95); border: 1px solid #8a6d3b; background: #f5dc9c; border-radius: 4px;
+          display: flex; align-items: center; justify-content: center; font-size: calc(var(--cs) * .55); font-weight: 700; user-select: none; }
+  .chip small { position: absolute; right: 1px; bottom: 0; font-size: .38em; font-weight: 400; }
+  .chip.up { transform: rotate(180deg); }
+  .chip.mine { cursor: pointer; }
+  .chip.selected { outline: 3px solid #2e7d32; }
+  .chip.hint, .cell.hint { box-shadow: 0 0 0 3px #ffb300 inset, 0 0 10px 2px #ffb300; }
+  #board { display: grid; grid-template-columns: repeat(9, var(--cs)); grid-template-rows: repeat(9, var(--cs)); width: calc(var(--cs) * 9); margin: 4px auto;
+           background: #e6bf72; border: 2px solid #5a4421; }
+  .cell { border: 1px solid #8a6d3b; display: flex; align-items: center; justify-content: center; position: relative; user-select: none; cursor: pointer;
+          font-size: calc(var(--cs) * .62); font-weight: 700; line-height: 1; }
+  .cell.last { background: #f2e08a; }
+  .cell.selected { background: #a5d6a7; }
+  .piece { display: block; }
+  .piece.opp { transform: rotate(180deg); }
+  .piece.prom { color: var(--accent); }
+  .cell.ng { background: #f3b3ab; }
+  .cell.ng::after { content: "\2715"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                    color: var(--accent); font-size: calc(var(--cs) * .95); font-weight: 900; animation: ngfade .8s ease-out forwards; pointer-events: none; }
+  @keyframes ngfade { 0% { opacity: 1; transform: scale(1.25); } 100% { opacity: .15; transform: scale(1); } }
+  #msg.shake { animation: shake .35s; }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+  .over { text-align: center; }
+  footer { font-size: .75rem; color: #6b5d4b; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>後の先(ごのせん)ルール体験</h1>
+  <p class="sub">後手の特典「後の先」を、実際に指して体験するページです。</p>
+  <details>
+    <summary>後の先ルールとは</summary>
+    <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように進みます。</p>
+    <ol>
+      <li>先手が、盤上の駒で後手玉を取る(これは先手が2手連続で指す事に注意。王手放置を回避するため。)。</li>
+      <li>後手 → 先手 → 後手の順に1手ずつ指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
+      <li>この間に後手が先手玉を取れたら<b>後手の勝ち</b>。</li>
+    </ol>
+    <p>このページでは、後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
+  </details>
+
+  <div class="bar" id="sidebar">
+    <span>あなたの手番:</span>
+    <button id="b-sente">先手で遊ぶ</button>
+    <button id="b-gote">後手で遊ぶ</button>
+    <button id="b-next" disabled>次の問題</button>
+  </div>
+  <div id="phase"></div>
+  <div id="msg">先手か後手を選んでください。</div>
+  <div id="choice" class="bar" hidden></div>
+
+  <div class="play">
+    <div class="left">
+      <div class="hand" id="hand-top"></div>
+      <div id="board"></div>
+      <div class="hand" id="hand-bottom"></div>
+    </div>
+    <aside id="kifu">
+      <h2>棋譜(クリックで戻る・←→キー)</h2>
+      <div id="vbar"></div>
+      <ol id="kifu-list"></ol>
+    </aside>
+  </div>
+  <footer>局面は、後の先ルール入りの自己対局から作りました。</footer>
+</main>
+<script src="puzzles.js"></script>
+<script>
+"use strict";
+const SENTE = 0, GOTE = 1;
+const KANJI = {P:"歩",L:"香",N:"桂",S:"銀",G:"金",B:"角",R:"飛",K:"玉","+P":"と","+L":"杏","+N":"圭","+S":"全","+B":"馬","+R":"龍"};
+const KANJI_GOTE_KING = "王";
+const HAND_KINDS = ["R","B","G","S","N","L","P"];
+const PROMOTABLE = new Set(["P","L","N","S","B","R"]);
+const ORTH = [[-1,0],[1,0],[0,-1],[0,1]], DIAG = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const GOLD = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,0]];
+const MV = {
+  P: [[-1,0,0]], L: [[-1,0,1]], N: [[-2,-1,0],[-2,1,0]],
+  S: [[-1,-1,0],[-1,0,0],[-1,1,0],[1,-1,0],[1,1,0]],
+  G: GOLD.map(([a,b]) => [a,b,0]),
+  K: ORTH.concat(DIAG).map(([a,b]) => [a,b,0]),
+  B: DIAG.map(([a,b]) => [a,b,1]), R: ORTH.map(([a,b]) => [a,b,1]),
+};
+MV["+B"] = MV.B.concat(ORTH.map(([a,b]) => [a,b,0]));
+MV["+R"] = MV.R.concat(DIAG.map(([a,b]) => [a,b,0]));
+for (const k of ["+P","+L","+N","+S"]) MV[k] = MV.G;
+
+// ---------- 盤面 ----------
+function parseSfen(sfen) {
+  const parts = sfen.split(" ");
+  const b = new Array(81).fill(null);
+  parts[0].split("/").forEach((row, r) => {
+    let c = 0;
+    for (let i = 0; i < row.length; i++) {
+      const ch = row[i];
+      if (/\d/.test(ch)) { c += +ch; continue; }
+      let prom = "";
+      let p = ch;
+      if (ch === "+") { prom = "+"; p = row[++i]; }
+      const color = p === p.toUpperCase() ? SENTE : GOTE;
+      b[r * 9 + c] = {c: color, k: prom + p.toUpperCase()};
+      c++;
+    }
+  });
+  const h = [{}, {}];
+  if (parts[2] && parts[2] !== "-") {
+    const re = /(\d*)([A-Za-z])/g; let m;
+    while ((m = re.exec(parts[2]))) {
+      const n = m[1] ? +m[1] : 1;
+      const color = m[2] === m[2].toUpperCase() ? SENTE : GOTE;
+      h[color][m[2].toUpperCase()] = (h[color][m[2].toUpperCase()] || 0) + n;
+    }
+  }
+  return {b, h, turn: parts[1] === "b" ? SENTE : GOTE};
+}
+const copyPos = p => ({b: p.b.slice(), h: [Object.assign({}, p.h[0]), Object.assign({}, p.h[1])], turn: p.turn});
+const relRow = (color, r) => color === SENTE ? r : 8 - r;
+const dead = (color, kind, r) => { const rr = relRow(color, r);
+  return ((kind === "P" || kind === "L") && rr === 0) || (kind === "N" && rr <= 1); };
+function kingIdx(pos, color) { return pos.b.findIndex(p => p && p.c === color && p.k === "K"); }
+
+function boardMoves(pos, color, src) {
+  const out = [];
+  const piece = pos.b[src], kind = piece.k;
+  const flip = color === SENTE ? 1 : -1;
+  const r0 = Math.floor(src / 9), c0 = src % 9;
+  for (const [a, b, run] of MV[kind]) {
+    const dr = a * flip, dc = b * flip;
+    let r = r0 + dr, c = c0 + dc;
+    while (r >= 0 && r < 9 && c >= 0 && c < 9) {
+      const dst = r * 9 + c, t = pos.b[dst];
+      if (t && t.c === color) break;
+      const zone = relRow(color, r) <= 2 || relRow(color, r0) <= 2;
+      if (PROMOTABLE.has(kind) && zone) out.push({src, dst, promo: true, drop: null});
+      if (!dead(color, kind, r)) out.push({src, dst, promo: false, drop: null});
+      if (t || !run) break;
+      r += dr; c += dc;
+    }
+  }
+  return out;
+}
+function allMoves(pos, color) {
+  const out = [];
+  pos.b.forEach((p, i) => { if (p && p.c === color) for (const m of boardMoves(pos, color, i)) out.push(m); });
+  for (const kind of HAND_KINDS) {
+    if (!(pos.h[color][kind] > 0)) continue;
+    for (let dst = 0; dst < 81; dst++) {
+      if (pos.b[dst] || dead(color, kind, Math.floor(dst / 9))) continue;
+      if (kind === "P") {
+        let nifu = false;
+        for (let r = 0; r < 9; r++) { const q = pos.b[r * 9 + dst % 9]; if (q && q.c === color && q.k === "P") nifu = true; }
+        if (nifu) continue;
+      }
+      out.push({src: null, dst, promo: false, drop: kind});
+    }
+  }
+  return out;
+}
+function applyMove(pos, color, m) {
+  const q = copyPos(pos);
+  if (m.drop) {
+    q.h[color][m.drop]--; q.b[m.dst] = {c: color, k: m.drop};
+  } else {
+    const piece = q.b[m.src], cap = q.b[m.dst];
+    if (cap && cap.k !== "K") { const base = cap.k.replace("+", ""); q.h[color][base] = (q.h[color][base] || 0) + 1; }
+    q.b[m.src] = null;
+    q.b[m.dst] = {c: color, k: m.promo ? "+" + piece.k : piece.k};
+  }
+  return q;
+}
+function attackersReach(pos, color, target) {
+  for (let i = 0; i < 81; i++) {
+    const p = pos.b[i];
+    if (p && p.c === color && boardMoves(pos, color, i).some(m => m.dst === target)) return true;
+  }
+  return false;
+}
+function senteHasSafeMove(pos) {
+  for (const m of allMoves(pos, SENTE)) {
+    const q = applyMove(pos, SENTE, m), sk = kingIdx(q, SENTE);
+    if (sk < 0 || !attackersReach(q, GOTE, sk)) return true;
+  }
+  return false;
+}
+// 先手が後手玉を取った直後(後手番、後手に玉なし)で、後手の勝ちにつながる1手目の一覧
+function goteWinningFirstMoves(pos) {
+  const sk = kingIdx(pos, SENTE), out = [];
+  for (const m of allMoves(pos, GOTE)) {
+    if (!m.drop && m.dst === sk) { out.push(m); continue; }
+    const q = applyMove(pos, GOTE, m);
+    if (senteHasSafeMove(q)) continue;
+    if (m.drop === "P" && boardMoves(q, GOTE, m.dst).some(x => x.dst === sk)) continue; // 打ち歩詰め
+    out.push(m);
+  }
+  return out;
+}
+const goteKingCaptures = pos => { const sk = kingIdx(pos, SENTE);
+  return allMoves(pos, GOTE).filter(m => !m.drop && m.dst === sk); };
+function senteKingCaptures(pos) { const gk = kingIdx(pos, GOTE), out = [];
+  pos.b.forEach((p, i) => { if (p && p.c === SENTE) for (const m of boardMoves(pos, SENTE, i)) if (m.dst === gk) out.push(m); });
+  return out; }
+
+// ---------- USI ----------
+const sqIdx = (f, r) => (r.charCodeAt(0) - 97) * 9 + (9 - +f);
+function parseUsi(u) {
+  if (u[1] === "*") return {src: null, dst: sqIdx(u[2], u[3]), promo: false, drop: u[0]};
+  return {src: sqIdx(u[0], u[1]), dst: sqIdx(u[2], u[3]), promo: u[4] === "+", drop: null};
+}
+const sqName = i => (9 - i % 9) + String.fromCharCode(97 + Math.floor(i / 9));
+const toUsi = m => m.drop ? m.drop + "*" + sqName(m.dst) : sqName(m.src) + sqName(m.dst) + (m.promo ? "+" : "");
+const sameMove = (a, b) => a.src === b.src && a.dst === b.dst && a.promo === b.promo && a.drop === b.drop;
+const KFILE = "０１２３４５６７８９", KRANK = "一二三四五六七八九";
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- 状態 ----------
+const S = {user: null, order: {}, solved: 0};
+let G = null; // 今の1問
+const $ = id => document.getElementById(id);
+
+function startPuzzle() {
+  const side = S.user === SENTE ? "sente" : "gote";
+  const list = PUZZLES.filter(p => p.side === side);
+  if (!S.order[side] || !S.order[side].length) S.order[side] = list.map((_, i) => i).sort(() => Math.random() - .5);
+  const puz = list[S.order[side].pop()];
+  const pos = parseSfen(puz.sfen);
+  G = {puz, pos, node: puz.tree, turn: pos.turn, phase: "main", last: [], sel: null, pending: null, busy: false, seq: 0, view: null, counted: false, hist: []};
+  G.hist.push({pos, node: G.node, turn: G.turn, phase: "main", last: [], label: "開始局面", tag: "start"});
+  $("b-next").disabled = true;
+  step();
+}
+
+function userToMove() {
+  switch (G.phase) {
+    case "main": return G.turn === S.user;
+    case "capture": return S.user === SENTE;
+    case "g1": case "g3": return S.user === GOTE;
+    case "s2": return S.user === SENTE;
+  }
+  return false;
+}
+const TAG = {capture: "(特典①: 先手が後手玉を取る)", g1: "(特典②)", s2: "(特典③)", g3: "(特典④)"};
+const PHASE_LABEL = {
+  main: "本筋(後手が詰まされるまで)", capture: "特典 ① 先手が後手玉を取る(通常の将棋ならここで終局)", g1: "特典 ② 後手の1手目",
+  s2: "特典 ③ 先手の1手", g3: "特典 ④ 後手の2手目(先手玉を取る)", done: "終了",
+};
+
+// ユーザーが今選べる手(受け付ける手)と、反則でない手(擬似合法手)
+function accepted() {
+  const pos = G.pos;
+  switch (G.phase) {
+    case "main": return Object.keys(G.node).map(parseUsi);
+    case "capture": return senteKingCaptures(pos);
+    case "g1": return goteWinningFirstMoves(pos);
+    case "s2": return allMoves(pos, SENTE);
+    case "g3": return goteKingCaptures(pos);
+  }
+  return [];
+}
+const pseudo = () => G.phase === "main" ? null : allMoves(G.pos, G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+
+function msg(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || ""; }
+// 指せない場所をクリックしたときのフィードバック: マスに×印を一瞬出し、メッセージ欄を揺らす
+function reject(text, idx) {
+  msg(text, "bad");
+  const m = $("msg"); void m.offsetWidth; m.classList.add("shake");
+  const g = G; g.ng = idx; render();
+  clearTimeout(g.ngTimer);
+  g.ngTimer = setTimeout(() => { if (G === g) { g.ng = null; render(); } }, 800);
+}
+function describeMove(m, color, pos) {
+  const name = KFILE[9 - m.dst % 9] + KRANK[Math.floor(m.dst / 9)];
+  if (m.drop) return (color === SENTE ? "▲" : "△") + name + KANJI[m.drop] + "打";
+  const p = pos.b[m.src];
+  return (color === SENTE ? "▲" : "△") + name + KANJI[p.k] + (m.promo ? "成" : "");
+}
+
+function later(fn, ms) { const tok = G.seq; setTimeout(() => { if (G && G.seq === tok) fn(); }, ms); }
+
+function step() {
+  render();
+  $("phase").textContent = PHASE_LABEL[G.phase] + (G.puz.side === "gote" ? "" : "");
+  if (G.phase === "main" && G.node === 1) {
+    G.phase = "capture";
+    msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手 → 先手 → 後手 の順に1手ずつ指します。", "good");
+    return later(step, userToMove() ? 0 : 2600);
+  }
+  if (G.phase === "done") return;
+  if (userToMove()) {
+    const hints = {
+      main: "あなたの番です。後の先が使える手を指してください(光っている駒がヒント)。",
+      capture: "後手が詰まされました。後の先の手順では、詰ました先手が続けて後手玉を取ります(先手が2手続きます)。盤上の駒で後手玉を取ってください(取れる駒が光っています)。",
+      g1: "後手の1手目。この後、先手が何を指しても玉を取れる(または先手が動けなくなる)手を指してください。",
+      s2: "先手の1手です。どの手でも構いません。指したあと、後手が先手玉を取ります。",
+      g3: "後手の2手目。先手玉を取ってください。",
+    };
+    msg(hints[G.phase]);
+    return;
+  }
+  G.busy = true;
+  later(aiMove, 750);
+}
+
+function aiMove() {
+  const pos = G.pos;
+  let m, color;
+  switch (G.phase) {
+    case "main": m = parseUsi(pick(Object.keys(G.node))); color = G.turn; break;
+    case "capture": m = pick(senteKingCaptures(pos)); color = SENTE; break;
+    case "g1": m = pick(goteWinningFirstMoves(pos)); color = GOTE; break;
+    case "s2": m = pick(allMoves(pos, SENTE)); color = SENTE; break;
+    case "g3": m = pick(goteKingCaptures(pos)); color = GOTE; break;
+  }
+  G.busy = false;
+  commit(m, color, true);
+}
+
+function commit(m, color, byAi) {
+  const movePhase = G.phase;
+  const text = describeMove(m, color, G.pos);
+  const usi = toUsi(m);
+  G.pos = applyMove(G.pos, color, m);
+  G.last = [m.src, m.dst].filter(x => x !== null);
+  G.sel = null; G.pending = null; G.ng = null; $("choice").hidden = true;
+  const who = (byAi ? "AI" : "あなた") + (TAG[G.phase] || "");
+  switch (G.phase) {
+    case "main": G.node = G.node[usi]; G.turn ^= 1; break;
+    case "capture": G.phase = "g1"; break;
+    case "g1": G.phase = "s2"; break;
+    case "s2": G.phase = "g3"; break;
+    case "g3": G.phase = "done"; break;
+  }
+  // 1手目で先手玉を取った場合は終了(先手玉が盤上になければ終わり)
+  if ((G.phase === "s2" || G.phase === "done") && kingIdx(G.pos, SENTE) < 0) G.phase = "done";
+  G.hist.push({pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase});
+  if (G.phase === "done") {
+    if (!G.counted) { G.counted = true; S.solved++; }
+    render();
+    msg(`${who}の手: ${text}。先手玉を取りました。後手の勝ち!後の先が成立しました。(これまでに成立 ${S.solved} 回)`, "good");
+    $("b-next").disabled = false;
+    return;
+  }
+  msg(`${who}の手: ${text}`);
+  step();
+}
+
+// ---------- 入力 ----------
+function canPromote(m, color, pos) {
+  if (m.drop) return false;
+  const p = pos.b[m.src];
+  if (!PROMOTABLE.has(p.k)) return false;
+  return relRow(color, Math.floor(m.dst / 9)) <= 2 || relRow(color, Math.floor(m.src / 9)) <= 2;
+}
+function tryMove(sel, dst) {
+  const color = G.phase === "main" ? G.turn : (G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+  const matches = ms => ms.filter(m => sel.type === "board" ? (m.src === sel.idx && m.dst === dst) : (m.drop === sel.kind && m.dst === dst));
+  const acc = matches(accepted());
+  if (!acc.length) {
+    const ps = pseudo();
+    if (ps && matches(ps).length) {
+      const why = G.phase === "g1" ? "その手では、後手が先手玉を取れる保証がありません。光っている駒を動かしましょう。"
+        : G.phase === "g3" ? "先手玉を取る手を指してください。" : "その手は指せません。";
+      return reject(why, dst);
+    }
+    return reject(G.phase === "main" ? "その手では後の先が使えません。光っている駒を動かしてみましょう(反則の手も指せません)。" : "その手は指せません。", dst);
+  }
+  const probe = {src: sel.type === "board" ? sel.idx : null, dst, promo: false, drop: sel.type === "hand" ? sel.kind : null};
+  if (canPromote(probe, color, G.pos)) {
+    const forced = dead(color, G.pos.b[sel.idx].k, Math.floor(dst / 9));
+    if (forced) return commit(acc.find(m => m.promo) || acc[0], color, false);
+    const box = $("choice"); box.hidden = false; box.innerHTML = "";
+    G.pending = {sel, dst};
+    const mk = (label, promo) => { const b = document.createElement("button"); b.textContent = label;
+      b.onclick = () => {
+        const hit = acc.find(m => m.promo === promo);
+        if (!hit) { box.hidden = true; G.sel = null; render(); return reject(promo ? "成ると後の先が使えません。" : "成らないと後の先が使えません。", dst); }
+        commit(hit, color, false);
+      }; box.appendChild(b); };
+    mk("成る", true); mk("成らない", false);
+    const c = document.createElement("button"); c.textContent = "やめる";
+    c.onclick = () => { box.hidden = true; G.sel = null; render(); }; box.appendChild(c);
+    return;
+  }
+  commit(acc[0], color, false);
+}
+
+function onCell(idx) {
+  if (G && G.view !== null) return msg("過去の局面を表示中です。「ここから指し直す」か「現在に戻る」を押してください。", "bad");
+  if (!G || G.phase === "done" || G.busy || !userToMove() || G.pending) return;
+  const color = G.phase === "main" ? G.turn : (G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+  const p = G.pos.b[idx];
+  if (p && p.c === color && !(G.sel && G.sel.type === "board" && G.sel.idx === idx)) {
+    // 自分の駒: 選び直し(ただし、取る手の目標が自分の駒の場合はない)
+    G.sel = {type: "board", idx}; return render();
+  }
+  if (G.sel && G.sel.type === "board" && G.sel.idx === idx) { G.sel = null; return render(); }
+  if (!G.sel) return reject("先に、動かす駒(または持ち駒)を選んでください。光っている駒がヒントです。", idx);
+  tryMove(G.sel, idx);
+}
+function onHand(kind) {
+  if (G && G.view !== null) return;
+  if (!G || G.phase === "done" || G.busy || !userToMove() || G.pending) return;
+  G.sel = G.sel && G.sel.type === "hand" && G.sel.kind === kind ? null : {type: "hand", kind};
+  render();
+}
+
+// ---------- 描画 ----------
+function hintSets() {
+  const cells = new Set(), kinds = new Set();
+  if (!G || G.view !== null || G.phase === "done" || !userToMove() || G.phase === "s2") return {cells, kinds};
+  for (const m of accepted()) { if (m.drop) kinds.add(m.drop); else cells.add(m.src); }
+  return {cells, kinds};
+}
+function renderHand(el, color, mine, pos) {
+  el.innerHTML = "";
+  const lab = document.createElement("span"); lab.className = "label"; lab.textContent = color === SENTE ? "先手の持駒" : "後手の持駒";
+  el.appendChild(lab);
+  const hint = hintSets();
+  let any = false;
+  for (const kind of HAND_KINDS) {
+    const n = pos.h[color][kind] || 0;
+    if (n <= 0) continue;
+    any = true;
+    const d = document.createElement("div");
+    d.className = "chip" + (mine ? " mine" : "") + (!mine ? " up" : "");
+    d.textContent = KANJI[kind];
+    if (n > 1) { const s = document.createElement("small"); s.textContent = n; d.appendChild(s); }
+    if (mine && hint.kinds.has(kind)) d.classList.add("hint");
+    if (mine && G.sel && G.sel.type === "hand" && G.sel.kind === kind) d.classList.add("selected");
+    if (mine) d.onclick = () => onHand(kind);
+    el.appendChild(d);
+  }
+  if (!any) { const s = document.createElement("span"); s.textContent = "なし"; s.style.fontSize = ".8rem"; el.appendChild(s); }
+}
+function render() {
+  const board = $("board"); board.innerHTML = "";
+  if (!G) { $("hand-top").innerHTML = ""; $("hand-bottom").innerHTML = ""; return; }
+  const flip = S.user === GOTE;
+  const hint = hintSets();
+  const V = G.view !== null ? G.hist[G.view] : null;
+  const pos = V ? V.pos : G.pos, last = V ? V.last : G.last;
+  for (let vr = 0; vr < 9; vr++) for (let vc = 0; vc < 9; vc++) {
+    const idx = flip ? (8 - vr) * 9 + (8 - vc) : vr * 9 + vc;
+    const d = document.createElement("div"); d.className = "cell";
+    const p = pos.b[idx];
+    if (p) {
+      const s = document.createElement("span");
+      s.className = "piece" + (p.c !== S.user ? " opp" : "") + (p.k[0] === "+" ? " prom" : "");
+      s.textContent = p.k === "K" && p.c === GOTE ? KANJI_GOTE_KING : KANJI[p.k];
+      d.appendChild(s);
+    }
+    if (last.includes(idx)) d.classList.add("last");
+    if (G.sel && G.sel.type === "board" && G.sel.idx === idx) d.classList.add("selected");
+    if (hint.cells.has(idx)) d.classList.add("hint");
+    if (G.ng === idx) d.classList.add("ng");
+    d.onclick = () => onCell(idx);
+    board.appendChild(d);
+  }
+  renderHand($("hand-top"), 1 - S.user, false, pos);
+  renderHand($("hand-bottom"), S.user, true, pos);
+  renderKifu();
+}
+
+// ---------- 棋譜 ----------
+function renderKifu() {
+  const ol = $("kifu-list"), vb = $("vbar");
+  ol.innerHTML = ""; vb.innerHTML = "";
+  if (!G) return;
+  const cur = G.view !== null ? G.view : G.hist.length - 1;
+  let curLi = null;
+  G.hist.forEach((h, i) => {
+    if (h.tag === "capture") {
+      const sep = document.createElement("li"); sep.className = "sep";
+      sep.textContent = "詰み(通常の将棋ならここで終局)→ 後の先"; ol.appendChild(sep);
+    }
+    const li = document.createElement("li");
+    li.className = (h.tag !== "main" && h.tag !== "start" ? "bonus" : "") + (i === cur ? " cur" : "");
+    const n = document.createElement("span"); n.className = "n"; n.textContent = i === 0 ? "" : i;
+    const t = document.createElement("span"); t.textContent = h.label;
+    li.appendChild(n); li.appendChild(t);
+    li.onclick = () => viewAt(i);
+    ol.appendChild(li);
+    if (i === cur) curLi = li;
+  });
+  if (G.view !== null) {
+    const box = document.createElement("div"); box.className = "vbar";
+    box.appendChild(document.createTextNode(`過去の局面を表示中(${G.view === 0 ? "開始局面" : G.view + "手目の後"})。盤は操作できません。`));
+    box.appendChild(document.createElement("br"));
+    const b1 = document.createElement("button"); b1.textContent = "ここから指し直す"; b1.onclick = () => resumeFrom(G.view);
+    const b2 = document.createElement("button"); b2.textContent = "現在に戻る"; b2.onclick = () => viewAt(G.hist.length - 1);
+    box.appendChild(b1); box.appendChild(b2); vb.appendChild(box);
+  }
+  if (curLi) curLi.scrollIntoView({block: "nearest"});
+}
+function viewAt(i) {
+  if (!G) return;
+  i = Math.max(0, Math.min(G.hist.length - 1, i));
+  G.sel = null; G.pending = null; $("choice").hidden = true;
+  G.view = i === G.hist.length - 1 ? null : i;
+  render();
+}
+function resumeFrom(i) {
+  const h = G.hist[i];
+  G.seq++;                     // 待っているAIの手などを無効にする
+  G.pos = h.pos; G.node = h.node; G.turn = h.turn; G.phase = h.phase; G.last = h.last.slice();
+  G.hist.length = i + 1; G.view = null; G.sel = null; G.pending = null; G.ng = null; G.busy = false;
+  $("choice").hidden = true; $("b-next").disabled = !(G.phase === "done");
+  msg(i === 0 ? "開始局面から指し直します。" : `${i}手目の後から指し直します。`);
+  step();
+}
+document.addEventListener("keydown", e => {
+  if (!G || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+  const cur = G.view !== null ? G.view : G.hist.length - 1;
+  viewAt(cur + (e.key === "ArrowLeft" ? -1 : 1));
+  e.preventDefault();
+});
+
+function choose(side) {
+  S.user = side;
+  $("b-sente").classList.toggle("sel", side === SENTE);
+  $("b-gote").classList.toggle("sel", side === GOTE);
+  startPuzzle();
+}
+$("b-sente").onclick = () => choose(SENTE);
+$("b-gote").onclick = () => choose(GOTE);
+$("b-next").onclick = () => startPuzzle();
+</script>
+</body>
+</html>

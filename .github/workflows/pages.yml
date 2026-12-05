@@ -1,0 +1,36 @@
+# 後の先ルール体験アプリ(shogi_balance/play/web)を GitHub Pages に公開する。
+# 使うには、リポジトリの Settings > Pages > Source を「GitHub Actions」にする。
+# 手動実行(Actions タブの Run workflow)か、web/ 内のファイルを main に push したときに動く。
+name: Deploy go-no-sen app to Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "shogi_balance/play/web/**"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: shogi_balance/play/web
+      - id: deployment
+        uses: actions/deploy-pages@v4
