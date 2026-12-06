@@ -1,6 +1,6 @@
-From 80301787a735463c5c0531871834bedf08434461 Mon Sep 17 00:00:00 2001
-From: osiire <noreply@example.invalid>
-Date: Sun, 6 Dec 2026 23:45:30 +0000
+From 4f130671728877b14005675c98c5b0c124c4ec97 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Sun, 6 Dec 2026 23:50:54 +0000
 Subject: [PATCH 2/2] SFNN: separate layer stacks for Sente-to-move and
  Gote-to-move
 

@@ -5,5 +5,5 @@
   - 0001: 後の先ルール(`source/bonus.h` の追加と、探索の変更)。実行時に環境変数 `BONUS_RULE=normal|case2` で選ぶ。
   - 0002: SFNN の層の組を「進行度 × 手番の色」で選ぶ(`kLayerStacks = LayerStacks * 2`)。元の nn.bin は `learn/sfnn_two_heads.py` で変換する。`eval` コマンドで静的評価を出す。
 - ビルド: `./build_tuyo_2h.sh`(`YANEURAOU_EDITION=SFNN_ka2_4096_8_64_progress8`)。
-- 作者表記は仮(`osiire <noreply@example.invalid>`)。公開時に `git rebase --exec 'git commit --amend --reset-author --no-edit'` などで書き換える。
+- 作者表記: 小笠原 <s.ogasawara8@gmail.com>。
 - やねうら王本体は GPLv3。つようら王11mini の評価関数は MIT(やねうら王プロジェクト)。

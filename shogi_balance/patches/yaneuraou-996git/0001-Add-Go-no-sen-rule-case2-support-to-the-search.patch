@@ -1,6 +1,6 @@
-From fceea91d4775c5c21eacc67b286e63131d0c46e1 Mon Sep 17 00:00:00 2001
-From: osiire <noreply@example.invalid>
-Date: Sun, 6 Dec 2026 23:45:25 +0000
+From 4017b0575b646423dd84693813cb4d1716bc0747 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Sun, 6 Dec 2026 23:50:54 +0000
 Subject: [PATCH 1/2] Add Go-no-sen rule (case2) support to the search
 
 Go-no-sen rule: when Gote is checkmated, Sente captures Gote's king, then
