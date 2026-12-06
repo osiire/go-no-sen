@@ -1,0 +1,330 @@
+From fceea91d4775c5c21eacc67b286e63131d0c46e1 Mon Sep 17 00:00:00 2001
+From: osiire <noreply@example.invalid>
+Date: Sun, 6 Dec 2026 23:45:25 +0000
+Subject: [PATCH 1/2] Add Go-no-sen rule (case2) support to the search
+
+Go-no-sen rule: when Gote is checkmated, Sente captures Gote's king, then
+Gote, Sente and Gote each play one move; if Gote captures Sente's king
+Gote wins, otherwise Sente wins (pawn-drop mate stays illegal).
+
+bonus.h holds the referee (selected at run time by the BONUS_RULE
+environment variable: normal / case2). The search treats a checkmated Gote
+who wins the sequence as winning (mate_in(ply + 3)) in search and qsearch,
+at the root, and does not use the 1-ply mate shortcut for Sente moves after
+which the bonus succeeds.
+---
+ source/bonus.h                                | 209 ++++++++++++++++++
+ .../yaneuraou-engine/yaneuraou-search.cpp     |  39 +++-
+ 2 files changed, 246 insertions(+), 2 deletions(-)
+ create mode 100644 source/bonus.h
+
+diff --git a/source/bonus.h b/source/bonus.h
+new file mode 100644
+index 0000000..57e6cad
+--- /dev/null
++++ b/source/bonus.h
+@@ -0,0 +1,209 @@
++// 後手の特典ルール(先手有利を打ち消す実験)。環境変数 BONUS_RULE で選ぶ。
++//   normal : 通常の将棋
++//   case1  : 王手放置は自由。後手玉が取られた直後に後手が先手玉を取れれば後手勝ち
++//   case2  : 王手放置は反則。後手が詰まされたら先手が玉を取り、後手の一手、
++//            先手の一手のあと、後手が先手玉を取れれば後手勝ち(後手2手目)
++// 先手=BLACK、後手=WHITE。仕様は ../docs/go-no-sen-rule.md。case2 の特典中の後手は
++// 玉がないので王手放置の制約なし。二歩・行き所のない駒・打ち歩詰めは禁止のまま。
++#ifndef SHOGI_BONUS_H
++#define SHOGI_BONUS_H
++#include <cstdlib>
++#include <cstring>
++#include <initializer_list>
++
++namespace Bonus {
++
++inline int read_rule() {
++    const char* e = std::getenv("BONUS_RULE");
++    if (!e || !std::strcmp(e, "normal")) return 0;
++    if (!std::strcmp(e, "case1")) return 1;
++    if (!std::strcmp(e, "case2")) return 2;
++    std::abort();
++}
++inline const int RULE = read_rule();
++
++// ---- 玉が盤から消えた後も扱える、小さな盤 ----
++// 駒の番号はやねうら王の PieceType と同じ。先手は正、後手は負。r=0 が一段目。
++enum { P = 1, L, N, S, B, R, G, K, PP, PL, PN, PS, H, D };
++struct Board {
++    signed char bd[81];     // r*9+f
++    unsigned char hand[2][8];
++};
++struct Mv { signed char from, to, piece, promo; };
++
++struct Dir { int n; signed char d[10][3]; };  // dr, df, 走り
++inline const Dir* dirs() {
++    static const struct T {
++        Dir t[15];
++        T() {
++            std::memset(t, 0, sizeof t);
++            auto add = [&](int p, int dr, int df, int sl) {
++                Dir& x = t[p];
++                x.d[x.n][0] = dr; x.d[x.n][1] = df; x.d[x.n][2] = sl; x.n++;
++            };
++            const int orth[4][2] = {{-1,0},{1,0},{0,-1},{0,1}}, diag[4][2] = {{-1,-1},{-1,1},{1,-1},{1,1}};
++            const int gold[6][2] = {{-1,-1},{-1,0},{-1,1},{0,-1},{0,1},{1,0}};
++            add(P,-1,0,0); add(L,-1,0,1); add(N,-2,-1,0); add(N,-2,1,0);
++            add(S,-1,0,0); for (auto& d : diag) add(S,d[0],d[1],0);
++            for (int p : {G, PP, PL, PN, PS}) for (auto& d : gold) add(p,d[0],d[1],0);
++            for (auto& d : diag) { add(B,d[0],d[1],1); add(H,d[0],d[1],1); add(K,d[0],d[1],0); add(D,d[0],d[1],0); }
++            for (auto& d : orth) { add(R,d[0],d[1],1); add(D,d[0],d[1],1); add(K,d[0],d[1],0); add(H,d[0],d[1],0); }
++        }
++    } table;
++    return table.t;
++}
++
++inline int find_king(const Board& b, int c) {
++    int k = c ? -K : K;
++    for (int i = 0; i < 81; i++)
++        if (b.bd[i] == k) return i;
++    return -1;
++}
++
++// 色 c の駒が sq に利いているか。skip に動かした駒の事情はない(盤をそのまま読む)
++inline bool attacked(const Board& b, int sq, int c) {
++    const Dir* D_ = dirs();
++    int sgn = c ? -1 : 1, r0 = sq / 9, f0 = sq % 9;
++    // 桂
++    for (int df : {-1, 1}) {
++        int r = r0 + 2 * sgn, f = f0 + df;
++        if (r >= 0 && r < 9 && f >= 0 && f < 9 && b.bd[r * 9 + f] == sgn * N) return true;
++    }
++    // 8方向にたどる
++    for (int dr = -1; dr <= 1; dr++)
++        for (int df = -1; df <= 1; df++) {
++            if (!dr && !df) continue;
++            int r = r0 + dr, f = f0 + df;
++            for (int step = 1; r >= 0 && r < 9 && f >= 0 && f < 9; step++, r += dr, f += df) {
++                int pc = b.bd[r * 9 + f];
++                if (!pc) continue;
++                if ((pc > 0) == (c == 0)) {
++                    const Dir& x = D_[pc > 0 ? pc : -pc];
++                    // その駒から sq への向きは (-dr,-df)。駒の向き表は先手基準
++                    for (int j = 0; j < x.n; j++)
++                        if (x.d[j][0] * sgn == -dr && x.d[j][1] * sgn == -df && (step == 1 || x.d[j][2]))
++                            return true;
++                }
++                break;
++            }
++        }
++    return false;
++}
++
++// 色 c の手(王手放置を気にしない)を順に fn へ渡す。fn が true を返したら打ち切る
++template <class F>
++inline bool each_move(const Board& b, int c, F fn) {
++    const Dir* D_ = dirs();
++    int sgn = c ? -1 : 1;
++    auto rel = [c](int r) { return c ? 8 - r : r; };  // 0 が自分から見た一段目(敵陣の奥)
++    // 玉の手を最後に回す必要はないが、盤の駒 → 打ち駒の順にする
++    for (int i = 0; i < 81; i++) {
++        int pc = b.bd[i];
++        if (!pc || (pc > 0) != (c == 0)) continue;
++        int t = pc > 0 ? pc : -pc;
++        const Dir& x = D_[t];
++        for (int j = 0; j < x.n; j++) {
++            int r = i / 9, f = i % 9;
++            for (;;) {
++                r += x.d[j][0] * sgn; f += x.d[j][1] * sgn;
++                if (r < 0 || r > 8 || f < 0 || f > 8) break;
++                int to = r * 9 + f, dst = b.bd[to];
++                if (dst && (dst > 0) == (c == 0)) break;
++                bool can = t <= R && (rel(r) <= 2 || rel(i / 9) <= 2);
++                if (can && fn(Mv{(signed char)i, (signed char)to, (signed char)t, 1})) return true;
++                bool dead = ((t == P || t == L) && rel(r) == 0) || (t == N && rel(r) <= 1);
++                if (!dead && fn(Mv{(signed char)i, (signed char)to, (signed char)t, 0})) return true;
++                if (dst || !x.d[j][2]) break;
++            }
++        }
++    }
++    for (int t = P; t <= G; t++) {
++        if (!b.hand[c][t]) continue;
++        for (int to = 0; to < 81; to++) {
++            if (b.bd[to]) continue;
++            int rr = rel(to / 9);
++            if (((t == P || t == L) && rr == 0) || (t == N && rr <= 1)) continue;
++            if (t == P) {
++                bool nifu = false;
++                for (int r = 0; r < 9; r++) nifu |= b.bd[r * 9 + to % 9] == sgn * P;
++                if (nifu) continue;
++            }
++            if (fn(Mv{-1, (signed char)to, (signed char)t, 0})) return true;
++        }
++    }
++    return false;
++}
++
++inline Board make(const Board& b, int c, const Mv& m) {
++    Board q = b;
++    int sgn = c ? -1 : 1;
++    if (m.from < 0) {
++        q.hand[c][m.piece]--;
++        q.bd[(int)m.to] = sgn * m.piece;
++    } else {
++        int cap = std::abs(q.bd[(int)m.to]);
++        if (cap && cap != K) q.hand[c][cap >= PP ? (cap == H ? B : cap == D ? R : cap - 8) : cap]++;
++        q.bd[(int)m.from] = 0;
++        q.bd[(int)m.to] = sgn * (m.promo ? m.piece + 8 : m.piece);
++    }
++    return q;
++}
++
++// case1: 先手番。後手玉を取っても先手玉が安全な取り方があるか
++inline bool sente_can_capture_safely(const Board& b) {
++    int gk = find_king(b, 1);
++    if (!attacked(b, gk, 0)) return false;
++    return each_move(b, 0, [&](const Mv& m) {
++        if (m.from < 0 || m.to != gk) return false;
++        Board q = make(b, 0, m);
++        return !attacked(q, find_king(q, 0), 1);
++    });
++}
++
++// 後手の一手のあと、先手がどう指しても先手玉が取れる形が作れるか
++inline bool gote_has_unstoppable(const Board& a) {
++    int sk = find_king(a, 0);
++    return each_move(a, 1, [&](const Mv& g) {
++        if (g.from >= 0 && g.to == sk) return true;  // 後手が先手玉を直接取る(後手の勝ち)
++        Board q = make(a, 1, g);
++        bool escape = each_move(q, 0, [&](const Mv& s) {
++            Board z = make(q, 0, s);
++            return !attacked(z, find_king(z, 0), 1);
++        });
++        // 打ち歩詰めは反則: 打った歩自身が先手玉に王手をかけ(後手の歩は次の段の駒に利く)、逃れる手がない
++        if (!escape && g.from < 0 && g.piece == P && g.to + 9 == find_king(q, 0)) return false;
++        return !escape;
++    });
++}
++
++// case2: 後手が詰んでいる局面。先手がどの取り方をしても後手が勝てるなら true
++inline bool gote_bonus_wins(const Board& b) {
++    int gk = find_king(b, 1);
++    bool any = false;
++    bool sente_has_way = each_move(b, 0, [&](const Mv& m) {
++        if (m.from < 0 || m.to != gk) return false;
++        any = true;
++        return !gote_has_unstoppable(make(b, 0, m));  // この取り方なら先手の勝ち
++    });
++    return any && !sente_has_way;
++}
++
++#ifdef SHOGI_ENGINE_BUILD_TYPES
++inline Board from_position(const YaneuraOu::Position& pos) {
++    using namespace YaneuraOu;
++    Board b;
++    std::memset(&b, 0, sizeof b);
++    for (Square sq = SQ_11; sq < SQ_NB; ++sq) {
++        Piece pc = pos.piece_on(sq);
++        if (pc == NO_PIECE) continue;
++        b.bd[int(rank_of(sq)) * 9 + int(file_of(sq))] = (color_of(pc) == BLACK ? 1 : -1) * int(type_of(pc));
++    }
++    for (Color c : {BLACK, WHITE})
++        for (PieceType pt : {PAWN, LANCE, KNIGHT, SILVER, BISHOP, ROOK, GOLD})
++            b.hand[int(c)][int(pt)] = hand_count(pos.hand_of(c), pt);
++    return b;
++}
++#endif
++
++}  // namespace Bonus
++#endif
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 38ed50b..34587ab 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -49,6 +49,8 @@
+ #include "../../types.h"
+ #include "../../usi.h"
+ #include "../../usioption.h"
++#define SHOGI_ENGINE_BUILD_TYPES
++#include "../../bonus.h"
+ 
+ #if !STOCKFISH
+ // やねうら王独自の処理で使用する標準ヘッダー。
+@@ -68,6 +70,26 @@ namespace YaneuraOu {
+ using namespace Search;
+ using namespace Eval;  // Eval::PieceValue
+ 
++// case2: 詰んでいる後手が、最後の特典で勝てるか
++inline bool bonus_mated_gote_wins(const Position& pos) {
++    return Bonus::RULE == 2 && pos.side_to_move() == WHITE && pos.checkers()
++        && Bonus::gote_bonus_wins(Bonus::from_position(pos));
++}
++
++// case2: 先手の1手詰めの手 m を指すと、後手の特典が成立するか(成立するなら近道には使えない)
++inline bool bonus_blocks_mate1(const Position& pos, Move m) {
++    if (Bonus::RULE != 2 || pos.side_to_move() != BLACK)
++        return false;
++    auto idx = [](Square sq) { return int(rank_of(sq)) * 9 + int(file_of(sq)); };
++    Bonus::Mv mv;
++    if (m.is_drop())
++        mv = {-1, (signed char)idx(m.to_sq()), (signed char)m.move_dropped_piece(), 0};
++    else
++        mv = {(signed char)idx(m.from_sq()), (signed char)idx(m.to_sq()),
++              (signed char)type_of(pos.piece_on(m.from_sq())), (signed char)m.is_promote()};
++    return Bonus::gote_bonus_wins(Bonus::make(Bonus::from_position(pos), 0, mv));
++}
++
+ // -------------------
+ // 🌈 やねうら王独自追加
+ // -------------------
+@@ -1177,6 +1199,14 @@ void Search::YaneuraOuWorker::start_searching() {
+     // 合法手がないならここで投了
+     // ---------------------
+ 
++    if (rootMoves.empty() && bonus_mated_gote_wins(rootPos))
++    {
++        probeResult.bestmove  = Move::win();
++        probeResult.bestscore = mate_in(1);
++        rootMoves.emplace_back(Move::none());
++        goto SKIP_SEARCH;
++    }
++
+     if (rootMoves.empty())
+     {
+         // rootで指し手がない = (将棋だと)詰みの局面である
+@@ -3082,6 +3112,8 @@ SYSV_ABI Value Search::YaneuraOuWorker::search(
+         if (!ss->inCheck)
+         {
+             move = Mate::mate_1ply(pos);
++                if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                    move = Move::none();
+ 
+             if (move != Move::none())
+             {
+@@ -4560,7 +4592,8 @@ moves_loop:  // When in check, search starts here
+ 	// 🤔 (将棋では)合法手がない == 詰まされている なので、rootの局面からの手数で詰まされたという評価値を返す。
+     //     ただし、singular extension中のときは、ttMoveの指し手が除外されているので単にalphaを返すべき。
+     if (!moveCount)
+-        bestValue = excludedMove ? alpha : mated_in(ss->ply);
++        bestValue = excludedMove ? alpha
++                  : bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+ #endif
+ 
+ 	// If there is a move that produces search value greater than alpha,
+@@ -5066,6 +5099,8 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+ 
+                 // 1手詰めなのでこの次のnodeで(指し手がなくなって)詰むという解釈
+                 move = Mate::mate_1ply(pos);
++                if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                    move = Move::none();
+                 if (move != Move::none())
+                 {
+                     bestValue = mate_in(ss->ply + 1);
+@@ -5386,7 +5421,7 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+ 		// 💡 合法手は存在しないはずだから指し手生成してもすぐに終わるだろうから
+         //     このassertはそんなに遅くはない。
+         ASSERT_LV5(!MoveList<LEGAL_ALL>(pos).size());
+-		return mated_in(ss->ply);  // Plies to mate from the root
++		return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);  // Plies to mate from the root
+                                    // rootから詰みまでの手数。
+     }
+ #endif
+-- 
+2.34.1
+
