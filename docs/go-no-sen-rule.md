@@ -12,6 +12,7 @@
 基本は通常の将棋と同じ。ただし、**後手が詰まされたとき**(後手番で、王手がかかっていて、合法手がない)だけ、次のとおり進める。先手が詰まされたときは、通常どおり先手の負け。
 
 1. 先手が、盤上の駒で後手玉を取る。取り方が複数あれば、先手が選ぶ。(これは先手が2手連続で指す事に注意。詰ました手と、この玉を取る手。王手放置を回避するため。)
+   取った後手玉は盤から除かれ、持ち駒にはならない。玉を打つ手はないので、後手玉が盤上に戻ることはない。
 2. 後手、先手、後手の順に、1手ずつ指す。
 3. この間に後手が先手玉を取れたら**後手の勝ち**。取れなければ**先手の勝ち**。
 
@@ -30,6 +31,7 @@
 Basically standard shogi, except when **Gote is checkmated** (Gote to move, in check, no legal move), which proceeds as follows. If Sente is checkmated, Sente loses as usual.
 
 1. Sente captures Gote's king with a board piece. If there are several captures, Sente chooses. (Note: Sente moves twice in a row here: the mating move, then this capture. This is so that Gote is no longer bound by the check restriction.)
+   The captured king is simply removed from the board and does not become a piece in hand. No one can drop a king, so Gote's king never returns to the board.
 2. Gote, Sente, and Gote then each play one move, in that order.
 3. If Gote captures Sente's king during this sequence, **Gote wins**. Otherwise **Sente wins**.
 
