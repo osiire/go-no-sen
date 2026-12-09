@@ -74,8 +74,8 @@
     <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように進みます。</p>
     <ol>
       <li>先手が、盤上の駒で後手玉を取る(これは先手が2手連続で指す事に注意。王手放置を回避するため。)。</li>
-      <li>後手 → 先手 → 後手の順に1手ずつ指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
-      <li>この間に後手が先手玉を取れたら<b>後手の勝ち</b>。</li>
+      <li>後手が1手指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
+      <li>この手で、先手玉を取る、または先手玉を詰ませれば<b>後手の勝ち</b>。</li>
     </ol>
     <p>このページでは、後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
   </details>
@@ -273,15 +273,13 @@ function userToMove() {
   switch (G.phase) {
     case "main": return G.turn === S.user;
     case "capture": return S.user === SENTE;
-    case "g1": case "g3": return S.user === GOTE;
-    case "s2": return S.user === SENTE;
+    case "g1": return S.user === GOTE;
   }
   return false;
 }
-const TAG = {capture: "(特典①: 先手が後手玉を取る)", g1: "(特典②)", s2: "(特典③)", g3: "(特典④)"};
+const TAG = {capture: "(特典①: 先手が後手玉を取る)", g1: "(特典②)"};
 const PHASE_LABEL = {
-  main: "本筋(後手が詰まされるまで)", capture: "特典 ① 先手が後手玉を取る(通常の将棋ならここで終局)", g1: "特典 ② 後手の1手目",
-  s2: "特典 ③ 先手の1手", g3: "特典 ④ 後手の2手目(先手玉を取る)", done: "終了",
+  main: "本筋(後手が詰まされるまで)", capture: "特典 ① 先手が後手玉を取る(通常の将棋ならここで終局)", g1: "特典 ② 後手の1手(先手玉を取る、または詰ませる)", done: "終了",
 };
 
 // ユーザーが今選べる手(受け付ける手)と、反則でない手(擬似合法手)
@@ -291,12 +289,10 @@ function accepted() {
     case "main": return Object.keys(G.node).map(parseUsi);
     case "capture": return senteKingCaptures(pos);
     case "g1": return goteWinningFirstMoves(pos);
-    case "s2": return allMoves(pos, SENTE);
-    case "g3": return goteKingCaptures(pos);
   }
   return [];
 }
-const pseudo = () => G.phase === "main" ? null : allMoves(G.pos, G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+const pseudo = () => G.phase === "main" ? null : allMoves(G.pos, G.phase === "capture" ? SENTE : GOTE);
 
 function msg(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || ""; }
 // 指せない場所をクリックしたときのフィードバック: マスに×印を一瞬出し、メッセージ欄を揺らす
@@ -321,7 +317,7 @@ function step() {
   $("phase").textContent = PHASE_LABEL[G.phase] + (G.puz.side === "gote" ? "" : "");
   if (G.phase === "main" && G.node === 1) {
     G.phase = "capture";
-    msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手 → 先手 → 後手 の順に1手ずつ指します。", "good");
+    msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手が1手指します。", "good");
     return later(step, userToMove() ? 0 : 2600);
   }
   if (G.phase === "done") return;
@@ -329,9 +325,7 @@ function step() {
     const hints = {
       main: "あなたの番です。後の先が使える手を指してください(光っている駒がヒント)。",
       capture: "後手が詰まされました。後の先の手順では、詰ました先手が続けて後手玉を取ります(先手が2手続きます)。盤上の駒で後手玉を取ってください(取れる駒が光っています)。",
-      g1: "後手の1手目。この後、先手が何を指しても玉を取れる(または先手が動けなくなる)手を指してください。",
-      s2: "先手の1手です。どの手でも構いません。指したあと、後手が先手玉を取ります。",
-      g3: "後手の2手目。先手玉を取ってください。",
+      g1: "後手の1手です。先手玉を取る、または先手玉を詰ませる(先手に合法手がない状態にする)手を指してください。打ち歩詰めは禁止です。",
     };
     msg(hints[G.phase]);
     return;
@@ -347,8 +341,6 @@ function aiMove() {
     case "main": m = parseUsi(pick(Object.keys(G.node))); color = G.turn; break;
     case "capture": m = pick(senteKingCaptures(pos)); color = SENTE; break;
     case "g1": m = pick(goteWinningFirstMoves(pos)); color = GOTE; break;
-    case "s2": m = pick(allMoves(pos, SENTE)); color = SENTE; break;
-    case "g3": m = pick(goteKingCaptures(pos)); color = GOTE; break;
   }
   G.busy = false;
   commit(m, color, true);
@@ -365,17 +357,13 @@ function commit(m, color, byAi) {
   switch (G.phase) {
     case "main": G.node = G.node[usi]; G.turn ^= 1; break;
     case "capture": G.phase = "g1"; break;
-    case "g1": G.phase = "s2"; break;
-    case "s2": G.phase = "g3"; break;
-    case "g3": G.phase = "done"; break;
+    case "g1": G.phase = "done"; break;
   }
-  // 1手目で先手玉を取った場合は終了(先手玉が盤上になければ終わり)
-  if ((G.phase === "s2" || G.phase === "done") && kingIdx(G.pos, SENTE) < 0) G.phase = "done";
   G.hist.push({pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase});
   if (G.phase === "done") {
     if (!G.counted) { G.counted = true; S.solved++; }
     render();
-    msg(`${who}の手: ${text}。先手玉を取りました。後手の勝ち!後の先が成立しました。(これまでに成立 ${S.solved} 回)`, "good");
+    msg(`${who}の手: ${text}。${kingIdx(G.pos, SENTE) < 0 ? "先手玉を取りました" : "先手玉を詰ませました"}。後手の勝ち!後の先が成立しました。(これまでに成立 ${S.solved} 回)`, "good");
     $("b-next").disabled = false;
     return;
   }
@@ -391,14 +379,13 @@ function canPromote(m, color, pos) {
   return relRow(color, Math.floor(m.dst / 9)) <= 2 || relRow(color, Math.floor(m.src / 9)) <= 2;
 }
 function tryMove(sel, dst) {
-  const color = G.phase === "main" ? G.turn : (G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+  const color = G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
   const matches = ms => ms.filter(m => sel.type === "board" ? (m.src === sel.idx && m.dst === dst) : (m.drop === sel.kind && m.dst === dst));
   const acc = matches(accepted());
   if (!acc.length) {
     const ps = pseudo();
     if (ps && matches(ps).length) {
-      const why = G.phase === "g1" ? "その手では、後手が先手玉を取れる保証がありません。光っている駒を動かしましょう。"
-        : G.phase === "g3" ? "先手玉を取る手を指してください。" : "その手は指せません。";
+      const why = G.phase === "g1" ? "その手では、先手玉を取る、または詰ませることができません。光っている駒を動かしましょう。" : "その手は指せません。";
       return reject(why, dst);
     }
     return reject(G.phase === "main" ? "その手では後の先が使えません。光っている駒を動かしてみましょう(反則の手も指せません)。" : "その手は指せません。", dst);
@@ -426,7 +413,7 @@ function tryMove(sel, dst) {
 function onCell(idx) {
   if (G && G.view !== null) return msg("過去の局面を表示中です。「ここから指し直す」か「現在に戻る」を押してください。", "bad");
   if (!G || G.phase === "done" || G.busy || !userToMove() || G.pending) return;
-  const color = G.phase === "main" ? G.turn : (G.phase === "capture" || G.phase === "s2" ? SENTE : GOTE);
+  const color = G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
   const p = G.pos.b[idx];
   if (p && p.c === color && !(G.sel && G.sel.type === "board" && G.sel.idx === idx)) {
     // 自分の駒: 選び直し(ただし、取る手の目標が自分の駒の場合はない)
@@ -446,7 +433,7 @@ function onHand(kind) {
 // ---------- 描画 ----------
 function hintSets() {
   const cells = new Set(), kinds = new Set();
-  if (!G || G.view !== null || G.phase === "done" || !userToMove() || G.phase === "s2") return {cells, kinds};
+  if (!G || G.view !== null || G.phase === "done" || !userToMove()) return {cells, kinds};
   for (const m of accepted()) { if (m.drop) kinds.add(m.drop); else cells.add(m.src); }
   return {cells, kinds};
 }
