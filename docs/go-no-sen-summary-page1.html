@@ -1,15 +1,15 @@
 <!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>
-@page { size: A4; margin: 14mm 16mm; }
-body { font-family: "Noto Sans CJK JP","Noto Sans JP",sans-serif; font-size: 10pt; line-height: 1.55; color: #222; margin: 0; }
+@page { size: A4; margin: 10mm 16mm; }
+body { font-family: "Noto Sans CJK JP","Noto Sans JP",sans-serif; font-size: 9.6pt; line-height: 1.5; color: #222; margin: 0; }
 h1 { font-size: 17pt; margin: 0 0 2px; }
 .ver { font-size: 8.5pt; color: #666; margin: 0 0 8px; }
-h2 { font-size: 12pt; border-left: 4px solid #2f5fa8; padding-left: 8px; margin: 12px 0 5px; }
+h2 { font-size: 12pt; border-left: 4px solid #2f5fa8; padding-left: 8px; margin: 9px 0 4px; }
 p { margin: 5px 0; } ul { margin: 4px 0; padding-left: 22px; } li { margin: 2px 0; }
 table { border-collapse: collapse; width: 100%; margin: 6px 0; } th,td { border: 1px solid #bbb; padding: 3px 8px; } th { background: #eef2f8; text-align: left; } td.n { text-align: right; }
 .cap { text-align: center; font-weight: bold; margin: 8px 0 2px; } .note { font-size: 8.5pt; color: #555; }
 </style></head><body>
 <h1>後の先(ごのせん)ルール: 検証の目的・結果・今後</h1>
-<p class="ver">2026-12-06 時点</p>
+<p class="ver">2026-12-11 時点</p>
 <h2>1. 何を確かめているか</h2>
 <p>将棋は先手有利で、AI同士の強い対局ほど差が大きい。<b>後手だけに最後の特典を持たせるルールで、先手の勝率を50%に近づけられるか</b>を、AI同士の自己対局で確かめている。</p>
 <h2>2. 後の先ルールとは</h2>
@@ -18,27 +18,27 @@ table { border-collapse: collapse; width: 100%; margin: 6px 0; } th,td { border:
 <h2>3. どうやってバランスが取れるか(仕組み)</h2>
 <ul>
 <li>先手は、後手玉を詰ませても、その直後に自玉を取り返される形が残っていれば勝ちきれない。先手は<b>「詰ます」だけでなく「詰ませた後も自玉が安全か」まで読む</b>必要があるので、先手の勝ちが減る。</li>
-<li>特典が実際に成立した対局は少ない(以前の測定で400局中4局、1%)。効果の大部分は、特典が成立する形を<b>探索が避ける・使う</b>という読みの変化として出る。(推測)</li>
-<li>したがって効き目は、AIの読みの深さと評価関数に左右される。(推測)</li>
+<li>特典が実際に成立した対局は少ないと見られる。効果の大部分は、特典が成立する形を<b>探索が避ける・使う</b>という読みの変化として出る。(推測)</li>
 </ul>
 <h2>4. ここまでの結果</h2>
-<p>やねうら王(V9.00)を改造して後の先ルールを実装した。</p>
-<div class="cap">AobaNNUEで自己対局した結果 (評価関数は通常の将棋用のまま)</div>
-<table><tr><th>条件</th><th>先手の勝率</th><th>局数・読み</th></tr>
-<tr><td>通常ルール</td><td class="n">65.3% ±4.8</td><td>400局・1手20万局面</td></tr>
-<tr><td>後の先ルール</td><td class="n">38.3%</td><td>400局・1手20万局面</td></tr></table>
+<p>やねうら王(9.96git)と NAGISA_V3.1 に、後の先ルールの判定だけを入れた。<b>評価関数は元のまま</b>で、後の先ルールを学んでいない。ルールは実行時に通常と後の先で切り替える。変更は小さく(審判と探索の数か所)、素のソースに当てるだけで同じ実行ファイルができることを確かめてある。</p>
+<div class="cap">同じ評価関数どうしの自己対局 (1手20万ノード、同じ序盤を通常と後の先の両方で使用)</div>
+<table><tr><th>評価関数</th><th>ルール</th><th>先手の 勝 / 敗 / 引き分け</th><th>先手の勝率</th></tr>
+<tr><td rowspan="2">水匠5</td><td>通常</td><td class="n">557勝 416敗 27分</td><td class="n">57.2% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">476勝 504敗 20分</td><td class="n"><b>48.6%</b> ±3.1</td></tr>
+<tr><td rowspan="2">AobaNNUE</td><td>通常</td><td class="n">579勝 394敗 27分</td><td class="n">59.5% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">466勝 498敗 36分</td><td class="n"><b>48.3%</b> ±3.2</td></tr>
+<tr><td rowspan="2">NAGISA_V3.1</td><td>通常</td><td class="n">205勝 150敗 45分</td><td class="n">57.7% ±5.1</td></tr>
+<tr><td>後の先</td><td class="n">454勝 428敗 118分</td><td class="n"><b>51.5%</b> ±3.3</td></tr>
+<tr><td>つようら王11mini</td><td colspan="3" style="text-align:center">測定中</td></tr></table>
 <p class="note">「先手の勝率」=引き分けを除き、勝負がついた対局のうち先手が勝った割合(幅は95%の範囲)。</p>
 <p><b>分かったこと</b>:</p>
 <ul>
-<li>通常ルールでは、強いAIの深い読みで先手が約65%勝つ。先手有利は大きい。</li>
-<li>後の先ルールで、先手有利は打ち消せる。読みが深い(20万)と先手の勝率は 38.3% で、<b>65%から38.3%まで下がり、50%を通り越して後手有利に行き過ぎる</b>。</li>
-<li>評価関数は通常の将棋用のままなので、後の先ルールでの局面の良し悪しを正しく見ていない(推測)。</li>
-<li>出口の定数項だけを動かした評価関数では、強さを保ったまま先手の勝率が49.0%になった。ただしこれは調整であって、ルールを学んだ証拠ではない。</li>
+<li>通常ルールでは、どの評価関数でも先手が57〜60%勝つ。</li>
+<li><b>後の先ルールを入れるだけで、先手の勝率は48〜52%になり、誤差の範囲で互角になった。</b>評価関数は後の先ルールを知らないのに、3つとも同じ向きに効いた。</li>
 </ul>
 <h2>5. 今後の想定</h2>
 <ul>
-<li><b>評価関数を後の先ルールで学び直す</b>。出口層だけの学習と全体学習を試したが、元の評価関数より強くはならなかった(深い読みの比較)。現在は、後手玉が詰まされる局面を深く読んで作った教師データと、序中盤の教師データを混ぜて、全体を学習する方式を準備中。</li>
-<li>確認すること: (1)元の評価関数に負けない強さ(20万読み400局で0.5以上)、(2)20万読みの先手の勝率が50%付近に入るか、(3)読みをさらに深くしたときも保たれるか。</li>
-<li>50%からずれる場合は、特典の強さを調整する。(未実装、未測定)</li>
+<li><b>後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるかは今後の課題。</b></li>
 </ul>
 </body></html>
