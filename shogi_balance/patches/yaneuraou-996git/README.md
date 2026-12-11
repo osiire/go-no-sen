@@ -44,11 +44,6 @@
 
 コンパイラのバージョンや `TARGET_CPU` が違えば、バイナリは変わりうる(動作は同じ)。
 
-## 実験用(`patches/yaneuraou-996git-experimental/` の 0004・0005。純粋な測定には使わない。0001〜0003 の後に当てる)
-
-- 0004: SFNN の層の組を「進行度 × 手番の色」で選ぶ(`kLayerStacks = LayerStacks * 2`)。元の nn.bin は `learn/sfnn_two_heads.py` で変換する。`eval` コマンドで静的評価を出す。ビルドは `./build_tuyo_2h.sh`。
-- 0005: 後手玉の危険度の組を足す(`LAST=0005 ./build_tuyo_2h.sh`)。
-
 ## ライセンスなど
 
 - 作者表記: 小笠原 <s.ogasawara8@gmail.com>。
