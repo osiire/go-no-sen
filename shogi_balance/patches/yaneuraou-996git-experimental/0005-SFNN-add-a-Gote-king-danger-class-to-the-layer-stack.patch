@@ -1,0 +1,99 @@
+From e50bce06cb92025d7f8a4108f3432549361dbaad Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Mon, 7 Dec 2026 06:20:01 +0000
+Subject: [PATCH 5/5] SFNN: add a Gote-king danger class to the layer stack
+ selection
+
+The Go-no-sen rule changes the evaluation only near positions where Gote
+is about to be mated. Select the SFNN layer stack by
+(progress bucket * 2 + side to move) * 3 + danger class
+(kLayerStacks = LayerStacks * 6), so that the stacks used for dangerous
+positions can be trained without touching the others.
+
+danger class: 0 = the Gote king is not in danger (at most 3 free squares
+around it and an enemy piece other than pawn/king within 2 squares is
+required for danger); 1 = Gote king in danger, Sente king not;
+2 = both kings in danger (a king is in danger if it has at most 2 free
+squares, or an enemy piece other than pawn/king within 2 squares).
+Existing 16-stack nn.bin files can be converted by duplicating each stack
+three times (identical evaluation at first).
+---
+ source/nnue/network.cpp         | 34 ++++++++++++++++++++++++++++++++-
+ source/nnue/nnue_architecture.h |  2 +-
+ 2 files changed, 34 insertions(+), 2 deletions(-)
+
+diff --git a/source/nnue/network.cpp b/source/nnue/network.cpp
+index cbefb13..d2acb90 100644
+--- a/source/nnue/network.cpp
++++ b/source/nnue/network.cpp
+@@ -456,7 +456,7 @@ namespace {
+         || NNUE_SFNN_PROGRESS_BUCKETS == 8 || NNUE_SFNN_PROGRESS_BUCKETS == 16
+         || NNUE_SFNN_PROGRESS_BUCKETS == 32,
+         "unsupported NNUE_SFNN_PROGRESS_BUCKETS");
+-    static_assert(kLayerStacks == 2 * NNUE_SFNN_HAND_BUCKETS * NNUE_SFNN_KING_BUCKETS * NNUE_SFNN_PROGRESS_BUCKETS,
++    static_assert(kLayerStacks == 6 * NNUE_SFNN_HAND_BUCKETS * NNUE_SFNN_KING_BUCKETS * NNUE_SFNN_PROGRESS_BUCKETS,
+         "LayerStacks must match the SFNN bucket product");
+ 
+     // レイヤースタックの選択。双方の玉の段に応じて9通りに分岐させる。
+@@ -705,6 +705,37 @@ namespace {
+ #endif
+     }
+ 
++    // 後の先ルール: 後手玉の危険度の判定(learn/danger_feat.py と同じ式)。
++    //   玉の逃げ道 = 玉の周り8マスのうち、自駒がなく、相手の利きもないマスの数。
++    //   近くの攻め駒 = 玉から2マス以内にいる、相手の歩・玉以外の駒の有無。
++    // 戻り値: 0 = 後手玉が危険でない / 1 = 後手玉が危険で先手玉は危険でない / 2 = 両方危険。
++    static inline bool king_has_enemy_near(const Position& pos, Color k, Square ksq) {
++        Bitboard en = pos.pieces(~k) & ~pos.pieces(PAWN) & ~pos.pieces(KING);
++        const int kf = int(file_of(ksq)), kr = int(rank_of(ksq));
++        while (en) {
++            const Square s = en.pop_lsb();
++            const int df = int(file_of(s)) - kf, dr = int(rank_of(s)) - kr;
++            if (df >= -2 && df <= 2 && dr >= -2 && dr <= 2) return true;
++        }
++        return false;
++    }
++    static inline int king_free_squares(const Position& pos, Color k, Square ksq) {
++        Bitboard nb = Attacks::kingEffect(ksq) & ~pos.pieces(k);
++        int n = 0;
++        while (nb) {
++            if (!pos.effected_to(~k, nb.pop_lsb())) ++n;
++        }
++        return n;
++    }
++    static inline int go_no_sen_danger_class(const Position& pos) {
++        const Square g = pos.square<KING>(WHITE), s = pos.square<KING>(BLACK);
++        if (g >= SQ_NB || s >= SQ_NB) return 0;
++        if (!king_has_enemy_near(pos, WHITE, g)) return 0;
++        if (king_free_squares(pos, WHITE, g) > 3) return 0;
++        if (king_has_enemy_near(pos, BLACK, s)) return 2;
++        return king_free_squares(pos, BLACK, s) <= 2 ? 2 : 1;
++    }
++
+     static int stack_index_for_nnue(const Position& pos, [[maybe_unused]] const Network& network,
+                                      [[maybe_unused]] AccumulatorState* state) {
+ #if NNUE_SFNN_HAND_BUCKETS == 1 && NNUE_SFNN_KING_BUCKETS == 9 && NNUE_SFNN_KING_BUCKET_TYPE == NNUE_SFNN_KING_BUCKET_TYPE_K3K3 && NNUE_SFNN_PROGRESS_BUCKETS == 1
+@@ -747,6 +778,7 @@ namespace {
+ #endif
+ 
+         idx = idx * 2 + (pos.side_to_move() == WHITE ? 1 : 0);  // 後の先ルール: 先手番用・後手番用
++        idx = idx * 3 + go_no_sen_danger_class(pos);             // 後の先ルール: 後手玉の危険度(0,1,2)
+         if (idx < 0) idx = 0;
+         if (idx >= kLayerStacks) idx = kLayerStacks - 1;
+         return idx;
+diff --git a/source/nnue/nnue_architecture.h b/source/nnue/nnue_architecture.h
+index f5a9088..00c082a 100644
+--- a/source/nnue/nnue_architecture.h
++++ b/source/nnue/nnue_architecture.h
+@@ -122,7 +122,7 @@ template<Side AssociatedKing> class HalfKA_hm2;
+ }
+ 
+ #if defined(EVAL_SFNN)
+-	constexpr int kLayerStacks = LayerStacks * 2;  // 後の先ルール: 進行度の段階 x 手番の色(先手番用・後手番用)
++	constexpr int kLayerStacks = LayerStacks * 6;  // 後の先ルール: 進行度の段階 x 手番の色(2) x 後手玉の危険度(3)
+ #else
+ 	constexpr int kLayerStacks = 1;
+ #endif
+-- 
+2.34.1
+

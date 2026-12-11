@@ -1,0 +1,54 @@
+From d7fe6e85185456341858bd3ccb5c90e13e34291d Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Thu, 10 Dec 2026 20:47:52 +0000
+Subject: [PATCH 3/3] Add a build script for the Go-no-sen NAGISA_V3.1 engine
+
+script/build_go_no_sen.sh [OUTPUT] builds with the settings of the official
+nagisa-v3 target (edition ls9, HASH_KEY_BITS=128, TT_CLUSTER_SIZE=4,
+USE_LAZY_EVALUATE), falling back from clang++ to g++ when clang++ is not
+installed. The rule is chosen at run time with BONUS_RULE=normal|case2.
+---
+ script/build_go_no_sen.sh | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)
+ create mode 100755 script/build_go_no_sen.sh
+
+diff --git a/script/build_go_no_sen.sh b/script/build_go_no_sen.sh
+new file mode 100755
+index 00000000..33cc85d3
+--- /dev/null
++++ b/script/build_go_no_sen.sh
+@@ -0,0 +1,31 @@
++#!/bin/sh
++# Build NAGISA_V3.1 with the Go-no-sen rule, using the same settings as the official `nagisa-v3` target
++# (see docs/nagisa-v3-build.md), except that the compiler falls back to g++ when clang++ is not installed.
++# NAGISA_V3.1 に後の先ルールを入れてビルドする。設定は公式の `nagisa-v3` ターゲット(docs/nagisa-v3-build.md)と同じ。
++# clang++ がなければ g++ を使う。
++#
++# Usage:  script/build_go_no_sen.sh [OUTPUT]
++#   OUTPUT defaults to ./NAGISA_V3-go-no-sen.
++# Environment variables (all optional): COMPILER (clang++, or g++ if absent), TARGET_CPU (AVX2), JOBS (number of CPUs)
++#
++# The evaluation function is not changed (it does not know about the rule). Run it with the USI options
++#   EvalDir <folder with nn.bin, progress.bin, eval_options.txt>   FV_SCALE 28
++# and choose the rule at run time with the environment variable  BONUS_RULE=normal|case2  (default: normal).
++# Keep `LS_PROGRESS_COEFF progress.bin` as a bare file name in eval_options.txt: with a folder in it
++# (e.g. eval/progress.bin) the file is looked up from the directory the engine was started in, is not found,
++# and the engine silently switches to another progress method.
++set -e
++OUT=${1:-"$PWD/NAGISA_V3-go-no-sen"}
++case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
++if [ -z "$COMPILER" ]; then
++    if command -v clang++ > /dev/null 2>&1; then COMPILER=clang++; else COMPILER=g++; fi
++fi
++cd "$(dirname "$0")/../source"
++JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
++make clean > /dev/null 2>&1 || true
++make -j"$JOBS" tournament \
++     YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_halfkahm2_1024_15_64_ls9 PYTHON=python3 \
++     COMPILER="$COMPILER" TARGET_CPU="${TARGET_CPU:-AVX2}" \
++     EXTRA_CPPFLAGS="-DHASH_KEY_BITS=128 -DTT_CLUSTER_SIZE=4 -DUSE_LAZY_EVALUATE"
++cp YaneuraOu-by-gcc "$OUT"
++echo "built $OUT (compiler $COMPILER)"
+-- 
+2.34.1
+

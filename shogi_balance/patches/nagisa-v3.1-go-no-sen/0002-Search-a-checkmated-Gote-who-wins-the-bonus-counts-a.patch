@@ -1,0 +1,145 @@
+From 36f86b75b6d4661a70e45e1abbe3dfb374ae0542 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Thu, 10 Dec 2026 20:47:52 +0000
+Subject: [PATCH 2/3] Search: a checkmated Gote who wins the bonus counts as
+ winning
+
+With BONUS_RULE=case2, a checkmated Gote is not simply lost: if the
+bonus sequence succeeds for Gote, the position is scored as a win for
+Gote, mate_in(ply + 3), in search and qsearch, and at the root
+(bestmove win). The 1-ply mate shortcut is not used for a Sente move
+after which the bonus succeeds.
+
+The repetition test (is_repetition(), which also reports "superior" and
+"inferior" positions: same board, different hands) runs at the top of
+search() and qsearch() and returns a win or a loss without looking at
+the position. A checkmated Gote has to be settled by the bonus first, so
+that test is skipped for such a position. (A position that is checkmated
+cannot be a true repetition, but a "superior" position with the same
+board and different hands can match it.)
+
+Changes are confined to yaneuraou-search.cpp (three helpers and seven
+call sites). With BONUS_RULE unset or normal, behaviour is unchanged.
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp     | 50 ++++++++++++++++++-
+ 1 file changed, 48 insertions(+), 2 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 0c2f0398..22b4c1bd 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -32,12 +32,41 @@
+ #include "../../usi.h"
+ #include "../../mate/mate.h"
+ #include "../../tune.h"
++#define SHOGI_ENGINE_BUILD_TYPES
++#include "../../bonus.h"
+ 
+ namespace YaneuraOu {
+ 
+ using namespace Search;
+ using namespace Eval;  // Eval::PieceValue
+ 
++// case2: 詰んでいる後手が、最後の特典で勝てるか
++inline bool bonus_mated_gote_wins(const Position& pos) {
++    return Bonus::RULE == 2 && pos.side_to_move() == WHITE && pos.checkers()
++        && Bonus::gote_bonus_wins(Bonus::from_position(pos));
++}
++
++// case2: 後手が詰まされている(王手がかかっていて、合法手がない)。
++// 千日手・優等/劣等局面の判定より先に、特典で決着をつけるために使う(詰まされた後手の局面は、
++// 通常ルールなら先手の勝ちだが、後の先ルールでは特典で後手が勝つことがあるため)。
++inline bool bonus_gote_is_mated(const Position& pos) {
++    return Bonus::RULE == 2 && pos.side_to_move() == WHITE && pos.checkers() && pos.is_mated();
++}
++
++// case2: 先手の1手詰めの手 m を指すと、後手の特典が成立するか(成立するなら近道には使えない)
++inline bool bonus_blocks_mate1(const Position& pos, Move m) {
++    if (Bonus::RULE != 2 || pos.side_to_move() != BLACK)
++        return false;
++    auto idx = [](Square sq) { return int(rank_of(sq)) * 9 + int(file_of(sq)); };
++    Bonus::Mv mv;
++    if (m.is_drop())
++        mv = {-1, (signed char)idx(m.to_sq()), (signed char)m.move_dropped_piece(), 0};
++    else
++        mv = {(signed char)idx(m.from_sq()), (signed char)idx(m.to_sq()),
++              (signed char)type_of(pos.piece_on(m.from_sq())), (signed char)m.is_promote()};
++    return Bonus::gote_bonus_wins(Bonus::make(Bonus::from_position(pos), 0, mv));
++}
++
+ // 静的評価差からhistory bonusを作る式で使うQ8固定小数点の倍率。
+ constexpr int SearchStaticEvaluationQ8Scale  = 256;
+ constexpr int SearchStaticEvaluationQ16Scale = SearchStaticEvaluationQ8Scale
+@@ -1638,6 +1667,14 @@ void Search::YaneuraOuWorker::start_searching() {
+     // 合法手がないならここで投了
+     // ---------------------
+ 
++    if (rootMoves.empty() && bonus_mated_gote_wins(rootPos))
++    {
++        probeResult.bestmove  = Move::win();
++        probeResult.bestscore = mate_in(1);
++        rootMoves.emplace_back(Move::none());
++        goto SKIP_SEARCH;
++    }
++
+     if (rootMoves.empty())
+     {
+         // rootで指し手がない = (将棋だと)詰みの局面である
+@@ -3109,6 +3146,8 @@ Value YaneuraOuWorker::search(Position& pos, Stack* ss, Value alpha, Value beta,
+ #else
+ 
+ 		auto draw_type = pos.is_repetition(ss->ply);
++        if (draw_type != REPETITION_NONE && bonus_gote_is_mated(pos))
++            return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+         if (draw_type != REPETITION_NONE)
+         {
+             if (draw_type == REPETITION_DRAW)
+@@ -3566,6 +3605,8 @@ if (prevSq != SQ_NONE && (ss - 1)->moveCount <= 4 && !priorCapture)
+         if (!ss->inCheck)
+         {
+             move = Mate::mate_1ply(pos);
++            if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                move = Move::none();
+ 
+             if (move != Move::none())
+             {
+@@ -5123,7 +5164,8 @@ if (!ttData.move)
+ 	// 🤔 (将棋では)合法手がない == 詰まされている なので、rootの局面からの手数で詰まされたという評価値を返す。
+     //     ただし、singular extension中のときは、ttMoveの指し手が除外されているので単にalphaを返すべき。
+     if (!moveCount)
+-        bestValue = excludedMove ? alpha : mated_in(ss->ply);
++        bestValue = excludedMove ? alpha
++                  : bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+ #endif
+ 
+ 	// If there is a move that produces search value greater than alpha,
+@@ -5427,6 +5469,8 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+     Color us = pos.side_to_move();
+ 
+     auto draw_type = pos.is_repetition(ss->ply);
++    if (draw_type != REPETITION_NONE && bonus_gote_is_mated(pos))
++        return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+     if (draw_type != REPETITION_NONE)
+     /*
+ 			📓 なぜvalue_from_tt()が必要なのか？
+@@ -5609,6 +5653,8 @@ Value Search::YaneuraOuWorker::qsearch(Position& pos, Stack* ss, Value alpha, Va
+ 
+                 // 1手詰めなのでこの次のnodeで(指し手がなくなって)詰むという解釈
+                 move = Mate::mate_1ply(pos);
++                if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                    move = Move::none();
+                 if (move != Move::none())
+                 {
+                     bestValue = mate_in(ss->ply + 1);
+@@ -5941,7 +5987,7 @@ futilityBase = ss->staticEval + Search_standPat_1;
+         ASSERT_LV5(!MoveList<LEGAL_ALL>(pos).size());
+ #endif
+ 
+-		return mated_in(ss->ply);  // Plies to mate from the root
++		return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);  // Plies to mate from the root
+                                    // rootから詰みまでの手数。
+     }
+ 
+-- 
+2.34.1
+

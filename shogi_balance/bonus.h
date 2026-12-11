@@ -1,3 +1,14 @@
+// Go-no-sen rule (Gote's last-move bonus): a rule experiment to offset Sente's first-move advantage.
+// Selected at run time by the environment variable BONUS_RULE=normal|case2 (default: normal).
+//   normal: ordinary shogi.
+//   case2 : the "Go-no-sen" rule. If Gote is checkmated, Sente captures Gote's king, then Gote, Sente and
+//           Gote each play one move; if Gote captures Sente's king on that last move, Gote wins, otherwise
+//           Sente wins. During the sequence Gote has no king, so leaving a check is allowed; double pawns,
+//           dead-end pieces and pawn-drop mate stay illegal.
+//   case1 : an abandoned variant, kept for experiments.
+// This header is only the referee: a small self-contained board that keeps working after a king is gone.
+// The search side is in the next patch.
+//
 // 後手の特典ルール(先手有利を打ち消す実験)。環境変数 BONUS_RULE で選ぶ。
 //   normal : 通常の将棋
 //   case1  : 王手放置は自由。後手玉が取られた直後に後手が先手玉を取れれば後手勝ち

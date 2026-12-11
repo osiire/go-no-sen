@@ -1,7 +1,7 @@
 From 4f130671728877b14005675c98c5b0c124c4ec97 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
 Date: Sun, 6 Dec 2026 23:50:54 +0000
-Subject: [PATCH 2/2] SFNN: separate layer stacks for Sente-to-move and
+Subject: [PATCH 4/5] SFNN: separate layer stacks for Sente-to-move and
  Gote-to-move
 
 The Go-no-sen rule is asymmetric between the two colors, so the evaluation
