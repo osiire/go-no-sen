@@ -5,40 +5,41 @@ h1 { font-size: 17pt; margin: 0 0 2px; }
 .ver { font-size: 8.5pt; color: #666; margin: 0 0 8px; }
 h2 { font-size: 12pt; border-left: 4px solid #2f5fa8; padding-left: 8px; margin: 9px 0 4px; }
 p { margin: 5px 0; } ul { margin: 4px 0; padding-left: 22px; } li { margin: 2px 0; }
-table { border-collapse: collapse; width: 100%; margin: 6px 0; } th,td { border: 1px solid #bbb; padding: 3px 8px; } th { background: #eef2f8; text-align: left; } td.n { text-align: right; }
+table { border-collapse: collapse; width: auto; margin: 6px auto; } th,td { white-space: nowrap; } th,td { padding-left: 14px !important; padding-right: 14px !important; } th,td { border: 1px solid #bbb; padding: 3px 8px; } th { background: #eef2f8; text-align: left; } td.n { text-align: right; }
 .cap { text-align: center; font-weight: bold; margin: 8px 0 2px; } .note { font-size: 8.5pt; color: #555; }
 </style></head><body>
-<h1>後の先(ごのせん)ルール: 検証の目的・結果・今後</h1>
+<h1>後の先(ごのせん)ルール</h1>
 <p class="ver">2026-12-11 時点</p>
-<h2>1. 何を確かめているか</h2>
-<p>将棋は先手有利で、AI同士の強い対局ほど差が大きい。<b>後手だけに最後の特典を持たせるルールで、先手の勝率を50%に近づけられるか</b>を、AI同士の自己対局で確かめている。</p>
+<h2>1. 目的</h2>
+<p>将棋は先手有利で、強いAI同士の対局ほど差が大きい。<b>後手に有利なルールを考案し、先後互角の戦いを実現したい。</p>
 <h2>2. 後の先ルールとは</h2>
 <p>基本は通常の将棋。ただし<b>後手が詰まされたときだけ</b>、先手が後手玉を取ったあと、後手が1手指し、<b>その手で先手玉を取る、または先手玉を詰ませれば後手の勝ち</b>、できなければ先手の勝ち。先手が詰まされたときは通常どおり先手の負け。武道の「後の先」(相手に先に攻めさせてから返して勝つ)から命名。</p>
 <p>そもそも、後手が詰まされた時点で後手は先手より指した手が1手少なく、それが不公平の根源ではないか。それなら、後手玉が取られたあとに、先手玉も差し違えられるようにすればよいのではないか。この直感を元にしている。先手は先に手が指せる優位があるが、後手は最後に差し違えたら勝ちという優位を持つ。これらの特典同士がバランスすれば、将棋は不公平を解消できるのではないか。</p>
 <h2>3. どうやってバランスが取れるか(仕組み)</h2>
 <ul>
 <li>先手は、後手玉を詰ませても、その直後に自玉を取り返される形が残っていれば勝ちきれない。先手は<b>「詰ます」だけでなく「詰ませた後も自玉が安全か」まで読む</b>必要があるので、先手の勝ちが減る。</li>
-<li>特典が実際に成立した対局は少ないと見られる。効果の大部分は、特典が成立する形を<b>探索が避ける・使う</b>という読みの変化として出る。(推測)</li>
+<li>特典が実際に成立した対局は、各1000局のうち0〜1局しかなかった。効果の大部分は、特典が成立する形を<b>探索が避ける</b>という読みの変化として出ている。</li>
 </ul>
 <h2>4. ここまでの結果</h2>
-<p>やねうら王(9.96git)と NAGISA_V3.1 に、後の先ルールの判定だけを入れた。<b>評価関数は元のまま</b>で、後の先ルールを学んでいない。ルールは実行時に通常と後の先で切り替える。変更は小さく(審判と探索の数か所)、素のソースに当てるだけで同じ実行ファイルができることを確かめてある。</p>
+<p>やねうら王(9.96git)と NAGISA_V3.1 に、後の先ルールの判定を入れた。<b>評価関数は元のまま</b>で、後の先ルールを学んでいない。</p>
 <div class="cap">同じ評価関数どうしの自己対局 (1手20万ノード、同じ序盤を通常と後の先の両方で使用)</div>
 <table><tr><th>評価関数</th><th>ルール</th><th>先手の 勝 / 敗 / 引き分け</th><th>先手の勝率</th></tr>
 <tr><td rowspan="2">水匠5</td><td>通常</td><td class="n">557勝 416敗 27分</td><td class="n">57.2% ±3.1</td></tr>
-<tr><td>後の先</td><td class="n">476勝 504敗 20分</td><td class="n"><b>48.6%</b> ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">478勝 502敗 20分</td><td class="n"><b>48.8%</b> ±3.1</td></tr>
 <tr><td rowspan="2">AobaNNUE</td><td>通常</td><td class="n">579勝 394敗 27分</td><td class="n">59.5% ±3.1</td></tr>
 <tr><td>後の先</td><td class="n">466勝 498敗 36分</td><td class="n"><b>48.3%</b> ±3.2</td></tr>
-<tr><td rowspan="2">NAGISA_V3.1</td><td>通常</td><td class="n">205勝 150敗 45分</td><td class="n">57.7% ±5.1</td></tr>
-<tr><td>後の先</td><td class="n">454勝 428敗 118分</td><td class="n"><b>51.5%</b> ±3.3</td></tr>
-<tr><td>つようら王11mini</td><td colspan="3" style="text-align:center">測定中</td></tr></table>
+<tr><td rowspan="2">つようら王11mini</td><td>通常</td><td class="n">571勝 398敗 31分</td><td class="n">58.9% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">467勝 500敗 33分</td><td class="n"><b>48.3%</b> ±3.1</td></tr>
+<tr><td rowspan="2">NAGISA_V3.1</td><td>通常</td><td class="n">514勝 378敗 108分</td><td class="n">57.6% ±3.2</td></tr>
+<tr><td>後の先</td><td class="n">480勝 416敗 104分</td><td class="n"><b>53.6%</b> ±3.3</td></tr></table>
 <p class="note">「先手の勝率」=引き分けを除き、勝負がついた対局のうち先手が勝った割合(幅は95%の範囲)。</p>
 <p><b>分かったこと</b>:</p>
 <ul>
 <li>通常ルールでは、どの評価関数でも先手が57〜60%勝つ。</li>
-<li><b>後の先ルールを入れるだけで、先手の勝率は48〜52%になり、誤差の範囲で互角になった。</b>評価関数は後の先ルールを知らないのに、3つとも同じ向きに効いた。</li>
+<li><b>後の先ルールを入れるだけで、先手の勝率は通常の57〜60%から48〜54%に下がり、互角に近づいた。</b>評価関数は後の先ルールを知らないのに、4つとも同じ向きに効いた。</li>
 </ul>
-<h2>5. 今後の想定</h2>
+<h2>5. 今後の課題</h2>
 <ul>
-<li><b>後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるかは今後の課題。</b></li>
+<li><b>後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。</b></li>
 </ul>
 </body></html>
