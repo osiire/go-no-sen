@@ -27,7 +27,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # このリポジトリは SHA-256 形式なので、actions/checkout は使えない。自分で取得する。
+      - name: Fetch sources (SHA-256 repository)
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}"
+          git checkout --detach FETCH_HEAD
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
