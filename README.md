@@ -1,4 +1,4 @@
-# 後の先(ごのせん)ルール: 検証の目的・結果・今後
+# 後の先(ごのせん)ルール
 
 ## 体験アプリ(ブラウザで遊べます)
 **https://osiire.github.io/go-no-sen/**
@@ -8,7 +8,7 @@
 - 手元で開くときは、`shogi_balance/play/web/index.html` をダブルクリックします(サーバー不要)。
 - 使い方と出題の作り方は `shogi_balance/play/README.md` です。
 
-2026-12-11 時点(1枚まとめ: `docs/go-no-sen-summary.pdf`)
+1枚まとめ: `docs/go-no-sen-summary.pdf`
 
 ## 1. 目的
 後手に有利なルールを考案し、先後互角の戦いを実現したい。
@@ -57,7 +57,7 @@
 - **後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。**
 
 ## 実験コード
-`shogi_balance/`(再開の手引きは `shogi_balance/README.md`)
+`shogi_balance/`(中身と使い方は `shogi_balance/README.md`)
 
 ## ライセンスと第三者の成果物
 - このリポジトリは **GPL-3.0**(`LICENSE`)。Copyright (C) 2026 小笠原 <s.ogasawara8@gmail.com>

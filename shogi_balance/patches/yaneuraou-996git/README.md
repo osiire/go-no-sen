@@ -2,7 +2,7 @@
 
 - ベース: YaneuraOu https://github.com/yaneurao/YaneuraOu の `e2cc021`(9.96git、2026-11-28、"Clarify qsearch mate detection comments")。
 - 形式: `git format-patch`。リポジトリの直下で `git am patches/yaneuraou-996git/000[123]-*.patch`(または `patch -p1 < 各パッチ`)。
-- 評価関数は元のまま。**このフォルダの全部(0001〜0003)が「後の先ルール」で、評価関数の構造は変えない**(先手番・後手番で評価を分けない)。全部当てて `tools/build/build_go_no_sen.sh` を実行すれば、同じバイナリができる(同じコンパイラなら)。出口を手番で分ける実験用のパッチは、別のフォルダ `patches/yaneuraou-996git-experimental/`(0004・0005)に分けた。
+- 評価関数は元のまま。評価関数の構造は変えない(先手番・後手番で評価を分けない)。全部当てて `tools/build/build_go_no_sen.sh` を実行すれば、同じバイナリができる(同じコンパイラなら)。
 
 ## 後の先ルール(0001〜0003)
 
@@ -28,7 +28,6 @@
 - AobaNNUE は 9.96git が構造のヘッダーを動的に作る(`tools/build/nnue_arch_gen.py`)ので、構造を足すパッチは要らない。
 - 実行時は `BONUS_RULE=normal|case2` と、USI の `EvalDir`・`FV_SCALE` を指定する。
 - このリポジトリでの手軽な版: `./build_996pure.sh <エディション> <出力名>`(`work/` 以下に作る)。
-- 確認の方法: `learn/check_same_search.py`(2つのエンジンが同じ局面で同じ点・最善手を出すか)。
 
 ## 再現の確認(同じバイナリになるか)
 
