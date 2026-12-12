@@ -9,7 +9,6 @@
 | `bonus.h` | 審判。玉が盤から消えた後も指せる小さな盤で、特典の成否を判定する。環境変数 `BONUS_RULE=normal\|case2` でルールを選ぶ(`case2` が後の先) |
 | `patches/yaneuraou-996git/` | やねうら王 9.96git に審判と探索の修正を入れるパッチとビルドスクリプト |
 | `patches/nagisa-v3.1-go-no-sen/` | NAGISA_V3.1 用の同じパッチ |
-| `build_996pure.sh` | 9.96git に上のパッチを当ててビルドする(評価関数は元のまま) |
 | `match.py` | 同じエンジンどうしの自己対局と集計 |
 | `loose_board.py` | `match.py` が使う簡易盤(玉が取られる対局の審判用) |
 | `openings.txt` | 自己対局の開始局面(序盤8手) |
@@ -19,7 +18,7 @@
 
 ## 自己対局を再現する
 
-1. エンジンを作る。`patches/yaneuraou-996git/build_auto.sh <suisho5|aoba|tuyoura>`(NAGISA は `patches/nagisa-v3.1-go-no-sen/build_auto.sh`)が、ソースの取得、パッチ当て、ビルドまで全部行う。手で行う場合は、各 `patches/*/README.md` を参照。手軽には `./build_996pure.sh <エディション> <出力名>`(エディション例: 水匠5 は `YANEURAOU_ENGINE_NNUE`)。やねうら王のソースを `deps/yaneuraou_dl/YaneuraOu/` に置いておく。
+1. エンジンを作る。`patches/yaneuraou-996git/build_auto.sh <suisho5|aoba|tuyoura>`(NAGISA は `patches/nagisa-v3.1-go-no-sen/build_auto.sh`)が、ソースの取得、パッチ当て、ビルドまで全部行う。手で行う場合は、各 `patches/*/README.md` を参照。
 2. 自己対局する。`work/yo_bonus` にエンジン、`deps/suisho5` に評価関数、`deps/venv` に Python(`cshogi` が必要)を用意し、次を実行する。
 
 ```

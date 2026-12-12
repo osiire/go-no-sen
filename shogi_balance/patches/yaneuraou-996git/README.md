@@ -35,7 +35,6 @@ shogi_balance/patches/yaneuraou-996git/build_auto.sh <suisho5|aoba|tuyoura> [出
 
 - AobaNNUE は 9.96git が構造のヘッダーを動的に作る(`tools/build/nnue_arch_gen.py`)ので、構造を足すパッチは要らない。
 - 実行時は `BONUS_RULE=normal|case2` と、USI の `EvalDir`・`FV_SCALE` を指定する。
-- このリポジトリでの手軽な版: `./build_996pure.sh <エディション> <出力名>`(`work/` 以下に作る)。
 
 ## 再現の確認(同じバイナリになるか)
 
