@@ -51,7 +51,7 @@
 - やねうら王 9.96git(`e2cc021`)用: [`shogi_balance/patches/yaneuraou-996git/`](shogi_balance/patches/yaneuraou-996git/)
 - NAGISA_V3.1(タグ `nagisa-v3.1`)用: [`shogi_balance/patches/nagisa-v3.1-go-no-sen/`](shogi_balance/patches/nagisa-v3.1-go-no-sen/)
 
-素のソースをクローンして `git am` で全部当て、README のビルドスクリプトを実行すれば、同じ実行ファイルができる。自己対局は `BONUS_RULE=normal|case2` で切り替える。
+各フォルダの `build_auto.sh` を実行すると、ソースの取得からパッチ当て、ビルドまでを自動で行う(例: `shogi_balance/patches/yaneuraou-996git/build_auto.sh aoba`)。自己対局は `BONUS_RULE=normal|case2` で切り替える。
 
 ## 5. 今後の課題
 - **後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。**

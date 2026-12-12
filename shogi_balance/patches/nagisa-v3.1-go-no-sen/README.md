@@ -4,6 +4,14 @@
 - 形式: `git format-patch`。リポジトリの直下で `git am patches/nagisa-v3.1-go-no-sen/000[123]-*.patch`。
 - 評価関数は元のまま(先手番・後手番で評価を分けない)。全部当てて `script/build_go_no_sen.sh` を実行すれば、同じバイナリができる(同じコンパイラなら)。9.96git 用のパッチ(`patches/yaneuraou-996git/`)と同じ作りで、`bonus.h`(0001)は同じファイル。
 
+## ワンコマンドで作る
+
+```
+shogi_balance/patches/nagisa-v3.1-go-no-sen/build_auto.sh [出力ファイル]
+```
+
+NAGISA_V3.1(タグ `nagisa-v3.1`)を GitHub から取得し、パッチ3本を当て、ビルドまで行う。取得先は `./nagisa-v3.1-src`(`SRC_DIR` で変更可。既に存在すると止まる)。必要なもの: git、make、clang++ または g++、python3、ネットワーク。評価関数は含まれない。以下は、手で行う場合の説明。
+
 | パッチ | 内容 | 変更の大きさ |
 |---|---|---|
 | 0001 | 審判 `source/bonus.h` の追加。玉が盤から消えた後も指せる、小さな自己完結の盤。呼び出し側はまだない | 新規ファイル 1つ |

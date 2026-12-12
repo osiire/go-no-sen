@@ -19,7 +19,7 @@
 
 ## 自己対局を再現する
 
-1. エンジンを作る。パッチの当て方とビルドは、各 `patches/*/README.md` を参照。手軽には `./build_996pure.sh <エディション> <出力名>`(エディション例: 水匠5 は `YANEURAOU_ENGINE_NNUE`)。やねうら王のソースを `deps/yaneuraou_dl/YaneuraOu/` に置いておく。
+1. エンジンを作る。`patches/yaneuraou-996git/build_auto.sh <suisho5|aoba|tuyoura>`(NAGISA は `patches/nagisa-v3.1-go-no-sen/build_auto.sh`)が、ソースの取得、パッチ当て、ビルドまで全部行う。手で行う場合は、各 `patches/*/README.md` を参照。手軽には `./build_996pure.sh <エディション> <出力名>`(エディション例: 水匠5 は `YANEURAOU_ENGINE_NNUE`)。やねうら王のソースを `deps/yaneuraou_dl/YaneuraOu/` に置いておく。
 2. 自己対局する。`work/yo_bonus` にエンジン、`deps/suisho5` に評価関数、`deps/venv` に Python(`cshogi` が必要)を用意し、次を実行する。
 
 ```

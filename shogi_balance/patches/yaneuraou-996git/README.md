@@ -15,6 +15,14 @@
 - ルールは実行時の環境変数 `BONUS_RULE=normal|case2` で選ぶ(未設定は `normal`。`normal` ならパッチなしと同じ動き)。
 - 後の先ルール(case2): 後手が詰まされたとき、先手が後手玉を取り、続けて 後手・先手・後手 が1手ずつ指す。最後の後手の手で先手玉を取れれば後手の勝ち、取れなければ先手の勝ち。打ち歩詰めは禁止のまま。
 
+## ワンコマンドで作る
+
+```
+shogi_balance/patches/yaneuraou-996git/build_auto.sh <suisho5|aoba|tuyoura> [出力ファイル]
+```
+
+やねうら王を GitHub から取得し(`e2cc021`)、パッチ3本を当て、ビルドまで行う。取得先は `./yaneuraou-996git-src`(`SRC_DIR` で変更可。既に存在すると止まる)。必要なもの: git、make、g++、python3、ネットワーク。評価関数は含まれない。以下は、手で行う場合の説明。
+
 ## ビルドと使い方
 
 やねうら王のリポジトリの直下で、`tools/build/build_go_no_sen.sh <suisho5|aoba|tuyoura|EDITION> [出力先]`。評価関数の構造はコンパイル時に決まるので、評価関数の種類ごとに1つずつビルドする(探索のコードは同じ)。
