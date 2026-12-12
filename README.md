@@ -5,10 +5,10 @@
 
 後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。先手でも後手でも遊べます。詰まされた後の特典の手順も、自分で指します。
 
-- 手元で開くときは、`shogi_balance/play/web/index.html` をダブルクリックします(サーバー不要)。
-- 使い方と出題の作り方は `shogi_balance/play/README.md` です。
+- 手元で開くときは、[`shogi_balance/play/web/index.html`](shogi_balance/play/web/index.html) をダブルクリックします(サーバー不要)。
+- 使い方と出題の作り方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
 
-1枚まとめ: `docs/go-no-sen-summary.pdf`
+1枚まとめ: [`docs/go-no-sen-summary.pdf`](docs/go-no-sen-summary.pdf)
 
 ## 1. 目的
 後手に有利なルールを考案し、先後互角の戦いを実現したい。
@@ -18,7 +18,7 @@
 
 そもそも、後手が詰まされた時点で後手は先手より指した手が1手少なく、それが不公平の根源ではないか。それなら、後手玉が取られたあとに、先手玉も差し違えられるようにすればよいのではないか。この直感を元にしている。先手は先に手が指せる優位があるが、後手は最後に差し違えたら勝ちという優位を持つ。これらの特典同士がバランスすれば、将棋は不公平を解消できるのではないか。
 
-仕様の全文: `docs/go-no-sen-rule.md`
+仕様の全文: [`docs/go-no-sen-rule.md`](docs/go-no-sen-rule.md)
 
 ## 3. どうやってバランスが取れるか(仕組み)
 - 先手は、後手玉を詰ませても、その直後に自玉を取り返される形が残っていれば勝ちきれない。先手は、**「詰ます」だけでなく「詰ませた後も自玉が安全か」まで読む**必要があるので、先手の勝ちが減る。
@@ -47,9 +47,9 @@
 - **後の先ルールを入れるだけで、先手の勝率は通常の57〜60%から48〜54%に下がり、互角に近づいた**。評価関数は後の先ルールを知らないのに、4つとも同じ向きに効いた。
 
 ### 再現の方法
-パッチは `shogi_balance/patches/` にある(審判・探索・ビルドスクリプトの3本ずつ)。
-- やねうら王 9.96git(`e2cc021`)用: `shogi_balance/patches/yaneuraou-996git/`
-- NAGISA_V3.1(タグ `nagisa-v3.1`)用: `shogi_balance/patches/nagisa-v3.1-go-no-sen/`
+パッチは [`shogi_balance/patches/`](shogi_balance/patches/) にある(審判・探索・ビルドスクリプトの3本ずつ)。
+- やねうら王 9.96git(`e2cc021`)用: [`shogi_balance/patches/yaneuraou-996git/`](shogi_balance/patches/yaneuraou-996git/)
+- NAGISA_V3.1(タグ `nagisa-v3.1`)用: [`shogi_balance/patches/nagisa-v3.1-go-no-sen/`](shogi_balance/patches/nagisa-v3.1-go-no-sen/)
 
 素のソースをクローンして `git am` で全部当て、README のビルドスクリプトを実行すれば、同じ実行ファイルができる。自己対局は `BONUS_RULE=normal|case2` で切り替える。
 
@@ -57,9 +57,9 @@
 - **後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。**
 
 ## 実験コード
-`shogi_balance/`(中身と使い方は `shogi_balance/README.md`)
+[`shogi_balance/`](shogi_balance/)(中身と使い方は [`shogi_balance/README.md`](shogi_balance/README.md))
 
 ## ライセンスと第三者の成果物
-- このリポジトリは **GPL-3.0**(`LICENSE`)。Copyright (C) 2026 小笠原 <s.ogasawara8@gmail.com>
-- `shogi_balance/patches/` は、やねうら王(GPL-3.0)のソースに当てる差分です。やねうら王のソース、エンジン本体、評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。
-- 体験アプリ(`shogi_balance/play/web/`)の出題は、後の先ルール入りエンジンの自己対局の局面から作りました。
+- このリポジトリは **GPL-3.0**([`LICENSE`](LICENSE))。Copyright (C) 2026 小笠原 <s.ogasawara8@gmail.com>
+- [`shogi_balance/patches/`](shogi_balance/patches/) は、やねうら王(GPL-3.0)のソースに当てる差分です。やねうら王のソース、エンジン本体、評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。
+- 体験アプリ([`shogi_balance/play/web/`](shogi_balance/play/web/))の出題は、後の先ルール入りエンジンの自己対局の局面から作りました。
