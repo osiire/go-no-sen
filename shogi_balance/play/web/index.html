@@ -415,7 +415,7 @@ function step() {
   render();
   $("phase").textContent = G.versus && G.phase === "main" ? `${G.hist.length}手目` : PHASE_LABEL[G.phase];
   if (G.phase === "main" && G.node === 1) {
-    G.phase = "capture";
+    G.phase = G.hist[G.hist.length - 1].phase = "capture";   // 棋譜から戻っても、特典の手順から続くように
     msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手が1手指します。", "good");
     return later(step, userToMove() ? 0 : 2600);
   }
@@ -512,7 +512,6 @@ function commit(m, color, byAi) {
     if (movePhase === "g1") return bonus(kingIdx(G.pos, SENTE) >= 0 && senteHasSafeMove(G.pos) ? SENTE : GOTE);
     return step();
   }
-  G.hist.push({pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase});
   if (G.phase === "done") {
     if (!G.counted) { G.counted = true; S.solved++; }
     render();
