@@ -468,7 +468,7 @@ async function aiMain() {
   const g = G, seq = g.seq;
   const moves = g.hist.slice(1).map(h => h.usi);
   let usi;
-  try { usi = chooseMove(await Engine.search(moves, g.level, g.base), g.level); }
+  try { usi = chooseMove(await Engine.search(moves, g.level), g.level); }
   catch (e) { if (G === g && g.seq === seq) msg(e.message + "。「開始」でやり直せます。", "bad"); return; }
   if (G !== g || g.seq !== seq) return;
   g.busy = false;
@@ -660,6 +660,7 @@ function render() {
   }
   renderKifu();
   $("b-restore").hidden = !(G.versus && G.puzzle);
+  $("b-swap").hidden = !!G.puzzle;   // 後の先ルールの体験(縛りを解いた対局を含む)では、AIは使わない
   if (!G.versus) $("b-release").disabled = G.view === null && G.phase === "done";
 }
 
@@ -760,7 +761,7 @@ function release() {
   const hist = old.hist.slice(0, i + 1).map(h => Object.assign({}, h,
     {node: null, key: posKey(h.pos, h.turn), check: h.tag === "main" && inCheck(h.pos, h.turn), result: null}));
   const h = hist[i];
-  G = {versus: true, puzzle: old, ai: null, level: null, puz: null, base: "sfen " + old.puz.sfen, pos: h.pos, node: null, turn: h.turn, phase: h.phase,
+  G = {versus: true, puzzle: old, ai: null, level: null, puz: null, pos: h.pos, node: null, turn: h.turn, phase: h.phase,
     last: h.last.slice(), sel: null, pending: null, busy: false, seq: 0, view: null, result: null, hist};
   S.flip = bottom === GOTE;   // 盤の向きは変えない
   setMode(true);
