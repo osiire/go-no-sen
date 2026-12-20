@@ -107,6 +107,7 @@
       <div id="board-wrap"><div id="files"></div><span></span><div id="board"></div><div id="ranks"></div></div>
       <div class="hand" id="hand-bottom"></div>
       <div class="bar" id="vsbar" hidden>
+        <button id="b-restore" hidden>後の先の縛りに戻す</button>
         <button id="b-swap">AIと対局する</button>
         <button id="b-flip">盤を反転</button>
         <button id="b-declare">入玉宣言</button>
@@ -659,6 +660,7 @@ function render() {
     $("b-declare").disabled = !(playing && canDeclare(G.pos, G.turn));
   }
   renderKifu();
+  $("b-restore").hidden = !(G.versus && G.puzzle);
   if (!G.versus) $("b-release").disabled = G.view === null && G.phase === "done";
 }
 
@@ -759,7 +761,7 @@ function release() {
   const hist = old.hist.slice(0, i + 1).map(h => Object.assign({}, h,
     {node: null, key: posKey(h.pos, h.turn), check: h.tag === "main" && inCheck(h.pos, h.turn), result: null}));
   const h = hist[i];
-  G = {versus: true, ai: null, level: null, puz: null, base: "sfen " + old.puz.sfen, pos: h.pos, node: null, turn: h.turn, phase: h.phase,
+  G = {versus: true, puzzle: old, ai: null, level: null, puz: null, base: "sfen " + old.puz.sfen, pos: h.pos, node: null, turn: h.turn, phase: h.phase,
     last: h.last.slice(), sel: null, pending: null, busy: false, seq: 0, view: null, result: null, hist};
   S.flip = bottom === GOTE;   // 盤の向きは変えない
   setMode(true);
@@ -769,6 +771,16 @@ function release() {
     if (G.turn !== GOTE || !inCheck(G.pos, GOTE)) return finish({winner: 1 - G.turn, text: "詰み"});
     G.phase = h.phase = "capture";
   }
+  step();
+}
+// 縛りを解いた対局をやめて、解いたときの体験の局面に戻る
+function restore() {
+  G = G.puzzle;
+  G.seq++; G.view = null; G.sel = null; G.pending = null; G.ng = null; G.busy = false;   // 待っていた手は指し直す
+  setMode(false);
+  $("mode").value = "puzzle"; showOptions();
+  $("b-next").disabled = G.phase !== "done";
+  if (G.phase === "done") msg("後の先ルールの体験に戻りました。");
   step();
 }
 async function start() {
@@ -787,6 +799,7 @@ $("mode").onchange = showOptions;
 $("b-start").onclick = start;
 $("b-swap").onclick = swapAi;
 $("b-release").onclick = release;
+$("b-restore").onclick = restore;
 // 強さは、AI対局の途中で変えると次の手から反映する
 $("ai-level").onchange = () => { if (G && G.versus && G.ai !== null) G.level = LEVELS[$("ai-level").value]; };
 showOptions();
