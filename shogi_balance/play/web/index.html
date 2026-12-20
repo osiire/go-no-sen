@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>後の先ルール体験</title>
+<title>後の先ルール将棋</title>
 <style>
   :root { --cs: min(10vw, 52px); --ink: #2b2118; --accent: #c0392b; }
   * { box-sizing: border-box; }
@@ -67,27 +67,41 @@
 </head>
 <body>
 <main>
-  <h1>後の先(ごのせん)ルール体験</h1>
-  <p class="sub">後手の特典「後の先」を、実際に指して体験するページです。</p>
+  <h1>後の先(ごのせん)ルール将棋</h1>
+  <p class="sub">後手の特典「後の先」のある将棋を、初手から2人で指したり、問題で体験したりするページです。</p>
   <details>
     <summary>後の先ルールとは</summary>
     <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように進みます。</p>
     <ol>
       <li>先手が、盤上の駒で後手玉を取る(これは先手が2手連続で指す事に注意。王手放置を回避するため。)。</li>
       <li>後手が1手指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
-      <li>この手で、先手玉を取る、または先手玉を詰ませれば<b>後手の勝ち</b>。</li>
+      <li>この手で、先手玉を取る、または先手玉を詰ませれば<b>後手の勝ち</b>。できなければ<b>先手の勝ち</b>。</li>
     </ol>
-    <p>このページでは、後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
+    <p><b>2人で対局</b>: 1台の画面で、初手から交互に指します。特典の後手の1手で、先手玉を取るか詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
+    <p><b>AIと対局</b>: 強さ(入門・初級・上級)と手番を選んで指します。ルールは2人で対局と同じです。</p>
+    <p><b>問題で体験</b>: 後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
   </details>
 
   <div class="bar" id="sidebar">
-    <span>あなたの手番:</span>
+    <button id="b-versus">2人で対局(初手から)</button>
+    <button id="b-ai">AIと対局</button>
+    <span>問題で体験:</span>
     <button id="b-sente">先手で遊ぶ</button>
     <button id="b-gote">後手で遊ぶ</button>
     <button id="b-next" disabled>次の問題</button>
   </div>
+  <div class="bar" id="aibar" hidden>
+    <label>強さ <select id="ai-level"><option value="beginner">入門</option><option value="novice" selected>初級</option><option value="expert">上級</option></select></label>
+    <label>あなた <select id="ai-side"><option value="0">先手</option><option value="1">後手</option></select></label>
+    <button id="b-ai-start" class="primary">対局開始</button>
+  </div>
+  <div class="bar" id="vsbar" hidden>
+    <button id="b-flip">盤を反転</button>
+    <button id="b-declare">入玉宣言</button>
+    <button id="b-resign">投了</button>
+  </div>
   <div id="phase"></div>
-  <div id="msg">先手か後手を選んでください。</div>
+  <div id="msg">「2人で対局」「AIと対局」か、問題で遊ぶ手番を選んでください。</div>
   <div id="choice" class="bar" hidden></div>
 
   <div class="play">
@@ -102,9 +116,15 @@
       <ol id="kifu-list"></ol>
     </aside>
   </div>
-  <footer>局面は、後の先ルール入りの自己対局から作りました。</footer>
+  <footer>
+    <p>問題の局面は、後の先ルール入りの自己対局から作りました。</p>
+    <p>AIは、<a href="https://github.com/yaneurao/YaneuraOu">やねうら王</a>(GPL-3.0)に後の先ルールのパッチを当てたものと、
+    評価関数 <a href="https://yaneuraou.yaneu.com/2026/10/14/tsuyou-11-mini-micro-released-under-mit-license/">つようら王11mini</a>(やねうら王プロジェクト、<a href="engine/LICENSE-tsuyoura.txt">MIT License</a>)を使っています。
+    <a href="https://github.com/osiire/go-no-sen">ソースコード</a>(このページは GPL-3.0)。</p>
+  </footer>
 </main>
 <script src="puzzles.js"></script>
+<script src="ai.js"></script>
 <script>
 "use strict";
 const SENTE = 0, GOTE = 1;
@@ -240,6 +260,47 @@ function senteKingCaptures(pos) { const gk = kingIdx(pos, GOTE), out = [];
   pos.b.forEach((p, i) => { if (p && p.c === SENTE) for (const m of boardMoves(pos, SENTE, i)) if (m.dst === gk) out.push(m); });
   return out; }
 
+// ---------- 本将棋の規則(2人対局) ----------
+const START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+const inCheck = (pos, color) => attackersReach(pos, 1 - color, kingIdx(pos, color));
+const keepsKingSafe = (pos, color, m) => !inCheck(applyMove(pos, color, m), color);
+const hasLegalMove = (pos, color) => allMoves(pos, color).some(m => keepsKingSafe(pos, color, m));
+// 打ち歩詰め: 打った歩が王手で、相手に逃れる手がない(後の先の特典中も同じ。特典中の後手は玉がない)
+function isDropPawnMate(pos, color, m) {
+  if (m.drop !== "P") return false;
+  const q = applyMove(pos, color, m), k = kingIdx(q, 1 - color);
+  return k >= 0 && boardMoves(q, color, m.dst).some(x => x.dst === k) && !hasLegalMove(q, 1 - color);
+}
+const legalMoves = (pos, color) => allMoves(pos, color).filter(m => keepsKingSafe(pos, color, m) && !isDropPawnMate(pos, color, m));
+const posKey = (pos, turn) => turn + "|" + pos.b.map(p => p ? p.c + p.k : "").join(",") + "|" +
+  pos.h.map(h => HAND_KINDS.map(k => h[k] || 0).join("")).join("/");
+// 千日手(同じ局面が4回)。hist の最後が今の局面。該当しなければ null
+function repetitionResult(hist) {
+  const last = hist.length - 1, key = hist[last].key;
+  const same = [];
+  hist.forEach((h, i) => { if (h.key === key) same.push(i); });
+  if (same.length < 4) return null;
+  // 最初に現れてから、片方の手がすべて王手なら、王手した側の負け
+  for (const c of [SENTE, GOTE]) {
+    let all = true;
+    for (let i = same[0] + 1; i <= last; i++) if ((hist[i].turn ^ 1) === c && !hist[i].check) all = false;
+    if (all) return {winner: 1 - c, text: "連続王手の千日手"};
+  }
+  return {winner: null, text: "千日手"};
+}
+// 入玉宣言(27点法)
+function canDeclare(pos, color) {
+  const k = kingIdx(pos, color);
+  if (relRow(color, Math.floor(k / 9)) > 2 || inCheck(pos, color)) return false;
+  const value = kind => ["R","B","+R","+B"].includes(kind) ? 5 : 1;
+  let count = 0, points = 0;
+  pos.b.forEach((p, i) => {
+    if (p && p.c === color && p.k !== "K" && relRow(color, Math.floor(i / 9)) <= 2) { count++; points += value(p.k); }
+  });
+  for (const kind of HAND_KINDS) points += value(kind) * (pos.h[color][kind] || 0);
+  return count >= 10 && points >= (color === SENTE ? 28 : 27);
+}
+
 // ---------- USI ----------
 const sqIdx = (f, r) => (r.charCodeAt(0) - 97) * 9 + (9 - +f);
 function parseUsi(u) {
@@ -253,7 +314,7 @@ const KFILE = "０１２３４５６７８９", KRANK = "一二三四五六七�
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 // ---------- 状態 ----------
-const S = {user: null, order: {}, solved: 0};
+const S = {user: null, order: {}, solved: 0, flip: false};
 let G = null; // 今の1問
 const $ = id => document.getElementById(id);
 
@@ -269,7 +330,41 @@ function startPuzzle() {
   step();
 }
 
+const SIDE = ["先手", "後手"];
+const mover = () => G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
+// 盤の手前に表示する側
+const bottomSide = () => G && G.versus ? ((G.ai === SENTE ? GOTE : SENTE) ^ (S.flip ? 1 : 0)) : S.user;
+
+function startVersus(ai = null, level = null) {
+  if (G) { clearTimeout(G.ngTimer); }
+  const pos = parseSfen(START_SFEN);
+  G = {versus: true, ai, level, puz: null, pos, node: null, turn: SENTE, phase: "main", last: [], sel: null, pending: null, busy: false, seq: 0, view: null, result: null, hist: []};
+  G.hist.push({pos, node: null, turn: SENTE, phase: "main", last: [], label: "開始局面", tag: "start", key: posKey(pos, SENTE), check: false, result: null});
+  S.flip = false;
+  setMode(true);
+  step();
+}
+function setMode(versus) {
+  $("vsbar").hidden = !versus;
+  $("choice").hidden = true;
+  const ai = versus && G.ai !== null;
+  $("aibar").hidden = !ai;
+  $("b-ai").classList.toggle("sel", ai);
+  $("b-versus").classList.toggle("sel", versus && !ai);
+  if (versus) { for (const id of ["b-sente", "b-gote"]) $(id).classList.remove("sel"); $("b-next").disabled = true; }
+}
+const resultText = r => r.winner === null ? `${r.text}。引き分けです。` : `${r.text}。${SIDE[r.winner]}の勝ちです。`;
+function finish(result) {
+  G.phase = "done"; G.result = result;
+  const h = G.hist[G.hist.length - 1];
+  h.phase = "done"; h.result = result;
+  render();
+  $("phase").textContent = PHASE_LABEL.done;
+  msg(resultText(result), "good");
+}
+
 function userToMove() {
+  if (G.versus) return G.phase !== "done" && mover() !== G.ai;
   switch (G.phase) {
     case "main": return G.turn === S.user;
     case "capture": return S.user === SENTE;
@@ -286,13 +381,13 @@ const PHASE_LABEL = {
 function accepted() {
   const pos = G.pos;
   switch (G.phase) {
-    case "main": return Object.keys(G.node).map(parseUsi);
+    case "main": return G.versus ? legalMoves(pos, G.turn) : Object.keys(G.node).map(parseUsi);
     case "capture": return senteKingCaptures(pos);
-    case "g1": return goteWinningFirstMoves(pos);
+    case "g1": return G.versus ? allMoves(pos, GOTE).filter(m => !isDropPawnMate(pos, GOTE, m)) : goteWinningFirstMoves(pos);
   }
   return [];
 }
-const pseudo = () => G.phase === "main" ? null : allMoves(G.pos, G.phase === "capture" ? SENTE : GOTE);
+const pseudo = () => G.phase === "main" && !G.versus ? null : allMoves(G.pos, mover());
 
 function msg(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || ""; }
 // 指せない場所をクリックしたときのフィードバック: マスに×印を一瞬出し、メッセージ欄を揺らす
@@ -314,13 +409,28 @@ function later(fn, ms) { const tok = G.seq; setTimeout(() => { if (G && G.seq ==
 
 function step() {
   render();
-  $("phase").textContent = PHASE_LABEL[G.phase] + (G.puz.side === "gote" ? "" : "");
+  $("phase").textContent = G.versus && G.phase === "main" ? `${G.hist.length}手目` : PHASE_LABEL[G.phase];
   if (G.phase === "main" && G.node === 1) {
     G.phase = "capture";
     msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手が1手指します。", "good");
     return later(step, userToMove() ? 0 : 2600);
   }
-  if (G.phase === "done") return;
+  if (G.phase === "done") { if (G.versus) msg(resultText(G.result), "good"); return; }
+  if (G.versus) {
+    if (!userToMove()) {
+      G.busy = true; render();
+      msg(G.phase === "main" ? `AI(${G.level.name})が考えています…` : "AIが特典の手順を指します…", G.phase === "main" ? "" : "good");
+      return later(G.phase === "main" ? aiMain : aiMove, G.phase === "main" ? 300 : 1200);
+    }
+    const check = G.phase === "main" && inCheck(G.pos, G.turn);
+    const hints = {
+      main: `${SIDE[G.turn]}の番です。` + (check ? "王手です。" : ""),
+      capture: "後手が詰まされました(通常の将棋ならここで終局)。後の先の手順です。先手は続けて、盤上の駒で後手玉を取ってください(取れる駒が光っています)。",
+      g1: "後手の特典の1手です。先手玉を取るか詰ませれば後手の勝ち、そうでなければ先手の勝ちです。王手放置の制約はありません。",
+    };
+    msg(hints[G.phase], G.phase === "capture" || check ? "good" : "");
+    return;
+  }
   if (userToMove()) {
     const hints = {
       main: "あなたの番です。後の先が使える手を指してください(光っている駒がヒント)。",
@@ -340,10 +450,30 @@ function aiMove() {
   switch (G.phase) {
     case "main": m = parseUsi(pick(Object.keys(G.node))); color = G.turn; break;
     case "capture": m = pick(senteKingCaptures(pos)); color = SENTE; break;
-    case "g1": m = pick(goteWinningFirstMoves(pos)); color = GOTE; break;
+    case "g1": {
+      const wins = goteWinningFirstMoves(pos);  // AI対局では、勝てる手がないこともある
+      m = pick(wins.length ? wins : accepted()); color = GOTE; break;
+    }
   }
   G.busy = false;
   commit(m, color, true);
+}
+
+// AIの通常の指し手。指し直しや新しい対局のあとに届いた結果は捨てる
+async function aiMain() {
+  const g = G, seq = g.seq;
+  const moves = g.hist.slice(1).map(h => h.usi);
+  let usi;
+  try { usi = chooseMove(await Engine.search(moves, g.level), g.level); }
+  catch (e) { if (G === g && g.seq === seq) msg(e.message + "。「対局開始」でやり直せます。", "bad"); return; }
+  if (G !== g || g.seq !== seq) return;
+  g.busy = false;
+  if (usi === "win" && canDeclare(g.pos, g.turn)) return finish({winner: g.turn, text: "入玉宣言"});
+  const m = legalMoves(g.pos, g.turn).find(x => toUsi(x) === usi);
+  if (!m) return finish({winner: 1 - g.turn, text: "AIの投了"});
+  // 過去の局面を見ている間に指した場合は、現在の局面に戻す
+  g.view = null;
+  commit(m, g.turn, true);
 }
 
 function commit(m, color, byAi) {
@@ -353,11 +483,30 @@ function commit(m, color, byAi) {
   G.pos = applyMove(G.pos, color, m);
   G.last = [m.src, m.dst].filter(x => x !== null);
   G.sel = null; G.pending = null; G.ng = null; $("choice").hidden = true;
-  const who = (byAi ? "AI" : "あなた") + (TAG[G.phase] || "");
+  const who = (G.versus && G.ai === null ? SIDE[color] : byAi ? "AI" : "あなた") + (TAG[G.phase] || "");
   switch (G.phase) {
-    case "main": G.node = G.node[usi]; G.turn ^= 1; break;
+    case "main": if (!G.versus) G.node = G.node[usi]; G.turn ^= 1; break;
     case "capture": G.phase = "g1"; break;
     case "g1": G.phase = "done"; break;
+  }
+  G.hist.push({usi, pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase,
+    key: G.versus ? posKey(G.pos, G.turn) : null, check: G.versus && movePhase === "main" && inCheck(G.pos, G.turn), result: null});
+  if (G.versus) {
+    const bonus = winner => finish({winner, text: winner === GOTE ? "後の先が成立しました" : "後の先は成立しませんでした"});
+    if (movePhase === "main") {
+      if (!hasLegalMove(G.pos, G.turn)) {
+        // 後手が詰まされたときだけ、特典の手順に進む
+        if (G.turn === GOTE && inCheck(G.pos, GOTE)) { G.phase = G.hist[G.hist.length - 1].phase = "capture"; return step(); }
+        return finish({winner: 1 - G.turn, text: "詰み"});
+      }
+      const rep = repetitionResult(G.hist);
+      if (rep) return finish(rep);
+    }
+    // 後手に指せる手がなければ、その場で先手の勝ち
+    if (movePhase === "capture" && !accepted().length) return bonus(SENTE);
+    // 後手の1手で決まる: 先手玉を取ったか、先手に逃れる手がなければ後手の勝ち
+    if (movePhase === "g1") return bonus(kingIdx(G.pos, SENTE) >= 0 && senteHasSafeMove(G.pos) ? SENTE : GOTE);
+    return step();
   }
   G.hist.push({pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase});
   if (G.phase === "done") {
@@ -379,11 +528,19 @@ function canPromote(m, color, pos) {
   return relRow(color, Math.floor(m.dst / 9)) <= 2 || relRow(color, Math.floor(m.src / 9)) <= 2;
 }
 function tryMove(sel, dst) {
-  const color = G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
+  const color = mover();
   const matches = ms => ms.filter(m => sel.type === "board" ? (m.src === sel.idx && m.dst === dst) : (m.drop === sel.kind && m.dst === dst));
   const acc = matches(accepted());
   if (!acc.length) {
     const ps = pseudo();
+    if (G.versus) {
+      const bad = ps && matches(ps)[0];
+      const why = !bad ? "その手は指せません。"
+        : isDropPawnMate(G.pos, color, bad) ? "打ち歩詰めは反則です。"
+        : G.phase === "main" ? "王手を放置する手は指せません。"
+        : "その手は指せません。";
+      return reject(why, dst);
+    }
     if (ps && matches(ps).length) {
       const why = G.phase === "g1" ? "その手では、先手玉を取る、または詰ませることができません。光っている駒を動かしましょう。" : "その手は指せません。";
       return reject(why, dst);
@@ -413,7 +570,7 @@ function tryMove(sel, dst) {
 function onCell(idx) {
   if (G && G.view !== null) return msg("過去の局面を表示中です。「ここから指し直す」か「現在に戻る」を押してください。", "bad");
   if (!G || G.phase === "done" || G.busy || !userToMove() || G.pending) return;
-  const color = G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
+  const color = mover();
   const p = G.pos.b[idx];
   if (p && p.c === color && !(G.sel && G.sel.type === "board" && G.sel.idx === idx)) {
     // 自分の駒: 選び直し(ただし、取る手の目標が自分の駒の場合はない)
@@ -434,6 +591,7 @@ function onHand(kind) {
 function hintSets() {
   const cells = new Set(), kinds = new Set();
   if (!G || G.view !== null || G.phase === "done" || !userToMove()) return {cells, kinds};
+  if (G.versus && G.phase !== "capture") return {cells, kinds};
   for (const m of accepted()) { if (m.drop) kinds.add(m.drop); else cells.add(m.src); }
   return {cells, kinds};
 }
@@ -448,7 +606,7 @@ function renderHand(el, color, mine, pos) {
     if (n <= 0) continue;
     any = true;
     const d = document.createElement("div");
-    d.className = "chip" + (mine ? " mine" : "") + (!mine ? " up" : "");
+    d.className = "chip" + (mine ? " mine" : "") + (color !== bottomSide() ? " up" : "");
     d.textContent = KANJI[kind];
     if (n > 1) { const s = document.createElement("small"); s.textContent = n; d.appendChild(s); }
     if (mine && hint.kinds.has(kind)) d.classList.add("hint");
@@ -461,7 +619,7 @@ function renderHand(el, color, mine, pos) {
 function render() {
   const board = $("board"); board.innerHTML = "";
   if (!G) { $("hand-top").innerHTML = ""; $("hand-bottom").innerHTML = ""; return; }
-  const flip = S.user === GOTE;
+  const bottom = bottomSide(), flip = bottom === GOTE;
   const hint = hintSets();
   const V = G.view !== null ? G.hist[G.view] : null;
   const pos = V ? V.pos : G.pos, last = V ? V.last : G.last;
@@ -471,7 +629,7 @@ function render() {
     const p = pos.b[idx];
     if (p) {
       const s = document.createElement("span");
-      s.className = "piece" + (p.c !== S.user ? " opp" : "") + (p.k[0] === "+" ? " prom" : "");
+      s.className = "piece" + (p.c !== bottom ? " opp" : "") + (p.k[0] === "+" ? " prom" : "");
       s.textContent = p.k === "K" && p.c === GOTE ? KANJI_GOTE_KING : KANJI[p.k];
       d.appendChild(s);
     }
@@ -482,8 +640,15 @@ function render() {
     d.onclick = () => onCell(idx);
     board.appendChild(d);
   }
-  renderHand($("hand-top"), 1 - S.user, false, pos);
-  renderHand($("hand-bottom"), S.user, true, pos);
+  // 2人対局では、手番の側の持ち駒を使える(上下どちらでも)
+  const usable = c => G.versus ? G.view === null && userToMove() && c === mover() : c === bottom;
+  renderHand($("hand-top"), 1 - bottom, usable(1 - bottom), pos);
+  renderHand($("hand-bottom"), bottom, usable(bottom), pos);
+  if (G.versus) {
+    const playing = G.view === null && G.phase === "main" && userToMove();
+    $("b-resign").disabled = !playing;
+    $("b-declare").disabled = !(playing && canDeclare(G.pos, G.turn));
+  }
   renderKifu();
 }
 
@@ -529,8 +694,8 @@ function resumeFrom(i) {
   const h = G.hist[i];
   G.seq++;                     // 待っているAIの手などを無効にする
   G.pos = h.pos; G.node = h.node; G.turn = h.turn; G.phase = h.phase; G.last = h.last.slice();
-  G.hist.length = i + 1; G.view = null; G.sel = null; G.pending = null; G.ng = null; G.busy = false;
-  $("choice").hidden = true; $("b-next").disabled = !(G.phase === "done");
+  G.result = h.result; G.hist.length = i + 1; G.view = null; G.sel = null; G.pending = null; G.ng = null; G.busy = false;
+  $("choice").hidden = true; $("b-next").disabled = G.versus || G.phase !== "done";
   msg(i === 0 ? "開始局面から指し直します。" : `${i}手目の後から指し直します。`);
   step();
 }
@@ -542,6 +707,7 @@ document.addEventListener("keydown", e => {
 });
 
 function choose(side) {
+  setMode(false);
   S.user = side;
   $("b-sente").classList.toggle("sel", side === SENTE);
   $("b-gote").classList.toggle("sel", side === GOTE);
@@ -550,6 +716,26 @@ function choose(side) {
 $("b-sente").onclick = () => choose(SENTE);
 $("b-gote").onclick = () => choose(GOTE);
 $("b-next").onclick = () => startPuzzle();
+$("b-versus").onclick = () => {
+  if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("対局を最初からやり直しますか?")) return;
+  startVersus();
+};
+$("b-ai").onclick = () => {
+  $("aibar").hidden = false;
+  msg("強さと手番を選んで「対局開始」を押してください。");
+};
+$("b-ai-start").onclick = async () => {
+  if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("対局を最初からやり直しますか?")) return;
+  const level = LEVELS[$("ai-level").value], ai = 1 - +$("ai-side").value;
+  msg("AIを読み込んでいます…");
+  try { await Engine.load(); } catch (e) { return msg(e.message + "。", "bad"); }
+  startVersus(ai, level);
+};
+$("b-flip").onclick = () => { S.flip = !S.flip; render(); };
+$("b-resign").onclick = () => {
+  if (confirm(`${SIDE[G.turn]}が投了しますか?`)) finish({winner: 1 - G.turn, text: `${SIDE[G.turn]}の投了`});
+};
+$("b-declare").onclick = () => finish({winner: G.turn, text: "入玉宣言"});
 </script>
 </body>
 </html>

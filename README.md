@@ -3,10 +3,11 @@
 ## 体験アプリ(ブラウザで遊べます)
 **https://osiire.github.io/go-no-sen/**
 
-後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。先手でも後手でも遊べます。詰まされた後の特典の手順も、自分で指します。
+- **AIと対局**: 初手から、AI(入門・初級・上級)と指します。
+- **2人で対局**: 1台の画面で交互に指します。
+- **問題で体験**: 後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。
 
-- 手元で開くときは、[`shogi_balance/play/web/index.html`](shogi_balance/play/web/index.html) をダブルクリックします(サーバー不要)。
-- 使い方と出題の作り方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
+手元で開くときは `python3 shogi_balance/play/serve.py`(AI対局はこの方法が必要。2人対局と問題は [`index.html`](shogi_balance/play/web/index.html) を直接開いても遊べます)。使い方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
 
 1枚まとめ: [`docs/go-no-sen-summary.pdf`](docs/go-no-sen-summary.pdf)
 
@@ -61,5 +62,8 @@
 
 ## ライセンスと第三者の成果物
 - このリポジトリは **GPL-3.0**([`LICENSE`](LICENSE))。Copyright (C) 2026 小笠原 <s.ogasawara8@gmail.com>
-- [`shogi_balance/patches/`](shogi_balance/patches/) は、やねうら王(GPL-3.0)のソースに当てる差分です。やねうら王のソース、エンジン本体、評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。
+- [`shogi_balance/patches/`](shogi_balance/patches/) は、やねうら王(GPL-3.0)のソースに当てる差分です。実験で使った評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。
+- [`shogi_balance/play/web/engine/`](shogi_balance/play/web/engine/) には、AI対局用のビルド済みファイルが入っています。
+  - `yaneuraou.*`: やねうら王(GPL-3.0)に後の先ルールのパッチを当てた WASM 版。対応するソースは、上流のコミット `78b7d6e7` と [`shogi_balance/patches/yaneuraou-head-go-no-sen/`](shogi_balance/patches/yaneuraou-head-go-no-sen/)(ビルド方法を含む)です。
+  - `nn.bin`、`progress.bin`: つようら王11mini(やねうら王プロジェクト、MIT License。[`LICENSE-tsuyoura.txt`](shogi_balance/play/LICENSE-tsuyoura.txt))。
 - 体験アプリ([`shogi_balance/play/web/`](shogi_balance/play/web/))の出題は、後の先ルール入りエンジンの自己対局の局面から作りました。
