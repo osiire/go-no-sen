@@ -92,7 +92,8 @@
       <label>あなた <select id="ai-side"><option value="0">先手</option><option value="1">後手</option></select></label>
     </span>
     <label id="opt-puzzle" hidden>あなた <select id="pz-side"><option value="0">先手</option><option value="1">後手</option></select></label>
-    <button id="b-start" class="primary">開始</button>
+    <button id="b-start" class="primary">最初から開始</button>
+    <button id="b-continue" hidden>この局面から続ける</button>
   </div>
   <div id="phase"></div>
   <div id="msg">「遊び方」を選んで「開始」を押してください。</div>
@@ -648,6 +649,7 @@ function render() {
     $("b-declare").disabled = !(playing && canDeclare(G.pos, G.turn));
   }
   renderKifu();
+  showContinue();
 }
 
 // ---------- 棋譜 ----------
@@ -711,8 +713,32 @@ function choose(side) {
 }
 // 遊び方を選び直しても、「開始」を押すまでは今の対局を続ける
 function showOptions() {
-  $("opt-ai").hidden = $("mode").value !== "ai";
-  $("opt-puzzle").hidden = $("mode").value !== "puzzle";
+  const mode = $("mode").value;
+  $("opt-ai").hidden = mode !== "ai";
+  $("opt-puzzle").hidden = mode !== "puzzle";
+  // AIに切り替えるときは、いま手番の側を「あなた」にしておく(押したとたんにAIが指さないように)
+  if (mode === "ai" && G && G.versus && G.ai === null) $("ai-side").value = String(G.view !== null ? G.hist[G.view].turn : mover());
+  showContinue();
+}
+// 対局の途中(または過去の局面の表示中)は、局面を引き継いで相手を変えられる
+function showContinue() {
+  $("b-continue").hidden = !(G && G.versus && $("mode").value !== "puzzle" &&
+    (G.view !== null || (G.phase !== "done" && G.hist.length > 1)));
+}
+async function continueGame() {
+  const g = G, mode = $("mode").value;
+  let ai = null, level = null;
+  if (mode === "ai") {
+    level = LEVELS[$("ai-level").value]; ai = 1 - +$("ai-side").value;
+    msg("AIを読み込んでいます…");
+    try { await Engine.load(); } catch (e) { return msg(e.message + "。", "bad"); }
+    if (G !== g) return;
+  }
+  g.ai = ai; g.level = level; S.flip = false;
+  if (g.view !== null) return resumeFrom(g.view);
+  g.seq++; g.busy = false; g.sel = null; g.pending = null; g.ng = null;   // 考え中のAIの手は捨てる
+  $("choice").hidden = true;
+  step();
 }
 async function start() {
   if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("今の対局をやめて、新しく始めますか?")) return;
@@ -728,6 +754,7 @@ async function start() {
 }
 $("mode").onchange = showOptions;
 $("b-start").onclick = start;
+$("b-continue").onclick = continueGame;
 showOptions();
 $("b-next").onclick = () => startPuzzle();
 $("b-flip").onclick = () => { S.flip = !S.flip; render(); };
