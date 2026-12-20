@@ -33,6 +33,9 @@
   button.primary { background: var(--accent); border-color: #8e2a20; color: #fff; }
   button.sel { outline: 3px solid #2e7d32; }
   button:disabled { opacity: .45; cursor: default; }
+  select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #8a6d3b; background: #fff; color: var(--ink); }
+  #menu { background: #fff9ec; border: 1px solid #dccfb4; border-radius: 6px; padding: 8px 10px; gap: 12px; }
+  .left .bar { justify-content: center; }
   #msg { min-height: 3.4em; padding: 8px 10px; background: #fff; border-left: 5px solid #8a6d3b; border-radius: 4px; margin: 8px 0; line-height: 1.55; }
   #msg.bad { border-color: var(--accent); background: #fdecea; }
   #msg.good { border-color: #2e7d32; background: #eaf6ea; }
@@ -77,31 +80,22 @@
       <li>後手が1手指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
       <li>この手で、先手玉を取る、または先手玉を詰ませれば<b>後手の勝ち</b>。できなければ<b>先手の勝ち</b>。</li>
     </ol>
-    <p><b>2人で対局</b>: 1台の画面で、初手から交互に指します。特典の後手の1手で、先手玉を取るか詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
-    <p><b>AIと対局</b>: 強さ(入門・初級・上級)と手番を選んで指します。ルールは2人で対局と同じです。</p>
+    <p><b>ふたりで対局</b>: 1台の画面で、初手から交互に指します。特典の後手の1手で、先手玉を取るか詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
+    <p><b>AIと対局</b>: 強さ(入門・初級・上級)と手番を選んで指します。ルールはふたりで対局と同じです。</p>
     <p><b>問題で体験</b>: 後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
   </details>
 
-  <div class="bar" id="sidebar">
-    <button id="b-versus">2人で対局(初手から)</button>
-    <button id="b-ai">AIと対局</button>
-    <span>問題で体験:</span>
-    <button id="b-sente">先手で遊ぶ</button>
-    <button id="b-gote">後手で遊ぶ</button>
-    <button id="b-next" disabled>次の問題</button>
-  </div>
-  <div class="bar" id="aibar" hidden>
-    <label>強さ <select id="ai-level"><option value="beginner">入門</option><option value="novice" selected>初級</option><option value="expert">上級</option></select></label>
-    <label>あなた <select id="ai-side"><option value="0">先手</option><option value="1">後手</option></select></label>
-    <button id="b-ai-start" class="primary">対局開始</button>
-  </div>
-  <div class="bar" id="vsbar" hidden>
-    <button id="b-flip">盤を反転</button>
-    <button id="b-declare">入玉宣言</button>
-    <button id="b-resign">投了</button>
+  <div class="bar" id="menu">
+    <label>遊び方 <select id="mode"><option value="versus">ふたりで対局</option><option value="ai">AIと対局</option><option value="puzzle">問題で体験</option></select></label>
+    <span id="opt-ai" hidden>
+      <label>強さ <select id="ai-level"><option value="beginner">入門</option><option value="novice" selected>初級</option><option value="expert">上級</option></select></label>
+      <label>あなた <select id="ai-side"><option value="0">先手</option><option value="1">後手</option></select></label>
+    </span>
+    <label id="opt-puzzle" hidden>あなた <select id="pz-side"><option value="0">先手</option><option value="1">後手</option></select></label>
+    <button id="b-start" class="primary">開始</button>
   </div>
   <div id="phase"></div>
-  <div id="msg">「2人で対局」「AIと対局」か、問題で遊ぶ手番を選んでください。</div>
+  <div id="msg">「遊び方」を選んで「開始」を押してください。</div>
   <div id="choice" class="bar" hidden></div>
 
   <div class="play">
@@ -109,6 +103,14 @@
       <div class="hand" id="hand-top"></div>
       <div id="board"></div>
       <div class="hand" id="hand-bottom"></div>
+      <div class="bar" id="vsbar" hidden>
+        <button id="b-flip">盤を反転</button>
+        <button id="b-declare">入玉宣言</button>
+        <button id="b-resign">投了</button>
+      </div>
+      <div class="bar" id="pzbar" hidden>
+        <button id="b-next" disabled>次の問題</button>
+      </div>
     </div>
     <aside id="kifu">
       <h2>棋譜(クリックで戻る・←→キー)</h2>
@@ -346,12 +348,8 @@ function startVersus(ai = null, level = null) {
 }
 function setMode(versus) {
   $("vsbar").hidden = !versus;
+  $("pzbar").hidden = versus;
   $("choice").hidden = true;
-  const ai = versus && G.ai !== null;
-  $("aibar").hidden = !ai;
-  $("b-ai").classList.toggle("sel", ai);
-  $("b-versus").classList.toggle("sel", versus && !ai);
-  if (versus) { for (const id of ["b-sente", "b-gote"]) $(id).classList.remove("sel"); $("b-next").disabled = true; }
 }
 const resultText = r => r.winner === null ? `${r.text}。引き分けです。` : `${r.text}。${SIDE[r.winner]}の勝ちです。`;
 function finish(result) {
@@ -465,7 +463,7 @@ async function aiMain() {
   const moves = g.hist.slice(1).map(h => h.usi);
   let usi;
   try { usi = chooseMove(await Engine.search(moves, g.level), g.level); }
-  catch (e) { if (G === g && g.seq === seq) msg(e.message + "。「対局開始」でやり直せます。", "bad"); return; }
+  catch (e) { if (G === g && g.seq === seq) msg(e.message + "。「開始」でやり直せます。", "bad"); return; }
   if (G !== g || g.seq !== seq) return;
   g.busy = false;
   if (usi === "win" && canDeclare(g.pos, g.turn)) return finish({winner: g.turn, text: "入玉宣言"});
@@ -709,28 +707,29 @@ document.addEventListener("keydown", e => {
 function choose(side) {
   setMode(false);
   S.user = side;
-  $("b-sente").classList.toggle("sel", side === SENTE);
-  $("b-gote").classList.toggle("sel", side === GOTE);
   startPuzzle();
 }
-$("b-sente").onclick = () => choose(SENTE);
-$("b-gote").onclick = () => choose(GOTE);
-$("b-next").onclick = () => startPuzzle();
-$("b-versus").onclick = () => {
-  if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("対局を最初からやり直しますか?")) return;
-  startVersus();
-};
-$("b-ai").onclick = () => {
-  $("aibar").hidden = false;
-  msg("強さと手番を選んで「対局開始」を押してください。");
-};
-$("b-ai-start").onclick = async () => {
-  if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("対局を最初からやり直しますか?")) return;
+// 遊び方を選び直しても、「開始」を押すまでは今の対局を続ける
+function showOptions() {
+  $("opt-ai").hidden = $("mode").value !== "ai";
+  $("opt-puzzle").hidden = $("mode").value !== "puzzle";
+}
+async function start() {
+  if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("今の対局をやめて、新しく始めますか?")) return;
+  const mode = $("mode").value;
+  if (mode === "puzzle") return choose(+$("pz-side").value);
+  if (mode === "versus") return startVersus();
   const level = LEVELS[$("ai-level").value], ai = 1 - +$("ai-side").value;
   msg("AIを読み込んでいます…");
+  $("b-start").disabled = true;
   try { await Engine.load(); } catch (e) { return msg(e.message + "。", "bad"); }
+  finally { $("b-start").disabled = false; }
   startVersus(ai, level);
-};
+}
+$("mode").onchange = showOptions;
+$("b-start").onclick = start;
+showOptions();
+$("b-next").onclick = () => startPuzzle();
 $("b-flip").onclick = () => { S.flip = !S.flip; render(); };
 $("b-resign").onclick = () => {
   if (confirm(`${SIDE[G.turn]}が投了しますか?`)) finish({winner: 1 - G.turn, text: `${SIDE[G.turn]}の投了`});
