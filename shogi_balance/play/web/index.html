@@ -74,7 +74,7 @@
 <body>
 <main>
   <h1>後の先(ごのせん)ルール将棋</h1>
-  <p class="sub">後手の特典「後の先」のある将棋を、初手から2人で指したり、問題で体験したりするページです。</p>
+  <p class="sub">後手の特典「後の先」のある将棋を、初手から2人で指したり、後の先ルールを体験したりするページです。</p>
   <details>
     <summary>後の先ルールとは</summary>
     <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように進みます。</p>
@@ -85,11 +85,11 @@
     </ol>
     <p><b>ふたりで対局</b>: 1台の画面で、初手から交互に指します。特典の後手の1手で、先手玉を取るか詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
     <p><b>AIと対局</b>: 強さ(入門・初級・上級)と手番を選んで指します。ルールはふたりで対局と同じです。</p>
-    <p><b>問題で体験</b>: 後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
+    <p><b>後の先ルールを体験</b>: 後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
   </details>
 
   <div class="bar" id="menu">
-    <label>遊び方 <select id="mode"><option value="versus">ふたりで対局</option><option value="ai">AIと対局</option><option value="puzzle">問題で体験</option></select></label>
+    <label>遊び方 <select id="mode"><option value="versus">ふたりで対局</option><option value="ai">AIと対局</option><option value="puzzle">後の先ルールを体験</option></select></label>
     <span id="opt-ai" hidden>
       <label>強さ <select id="ai-level"><option value="beginner">入門</option><option value="novice" selected>初級</option><option value="expert">上級</option></select></label>
       <label>あなた <select id="ai-side"><option value="0">先手</option><option value="1">後手</option></select></label>

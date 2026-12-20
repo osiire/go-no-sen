@@ -5,7 +5,7 @@
 
 - **AIと対局**: 初手から、AI(入門・初級・上級)と指します。
 - **ふたりで対局**: 1台の画面で交互に指します。
-- **問題で体験**: 後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。
+- **後の先ルールを体験**: 後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。
 
 手元で開くときは `python3 shogi_balance/play/serve.py`(AI対局はこの方法が必要。ふたりで対局と問題は [`index.html`](shogi_balance/play/web/index.html) を直接開いても遊べます)。使い方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
 
