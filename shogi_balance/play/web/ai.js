@@ -35,11 +35,11 @@ const Engine = (() => {
     await send("isready", "readyok");
   }
   const load = () => loading || (loading = start().catch(e => { loading = null; throw e; }));
-  // moves: 初手からの USI の指し手。戻り値は {best, list: [{move, score}]}
-  async function think(moves, level) {
+  // moves: base の局面からの USI の指し手(base は "startpos" か "sfen …")。戻り値は {best, list: [{move, score}]}
+  async function think(moves, level, base = "startpos") {
     await load();
     send("setoption name MultiPV value " + level.multipv);
-    send("position startpos" + (moves.length ? " moves " + moves.join(" ") : ""));
+    send("position " + base + (moves.length ? " moves " + moves.join(" ") : ""));
     lines = [];
     const best = (await send("go nodes " + level.nodes, "bestmove")).split(" ")[1];
     const found = {};
@@ -52,7 +52,7 @@ const Engine = (() => {
     return {best, list: Object.values(found)};
   }
   // 探索は1つずつ(指し直しで前の探索が残っていても混ざらないように)
-  const search = (moves, level) => (queue = queue.catch(() => {}).then(() => think(moves, level)));
+  const search = (moves, level, base) => (queue = queue.catch(() => {}).then(() => think(moves, level, base)));
   return {load, search};
 })();
 // 候補手から、評価値が高いほど選ばれやすいように1手を選ぶ。詰みや大差は ±3000 にそろえる(弱いレベルは詰みを逃すことがある)

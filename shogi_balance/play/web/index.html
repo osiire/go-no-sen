@@ -113,6 +113,7 @@
         <button id="b-resign">投了</button>
       </div>
       <div class="bar" id="pzbar" hidden>
+        <button id="b-release">縛りを解いてふたりで指す</button>
         <button id="b-next" disabled>次の問題</button>
       </div>
     </div>
@@ -407,7 +408,7 @@ function describeMove(m, color, pos) {
   return (color === SENTE ? "▲" : "△") + name + KANJI[p.k] + (m.promo ? "成" : "");
 }
 
-function later(fn, ms) { const tok = G.seq; setTimeout(() => { if (G && G.seq === tok) fn(); }, ms); }
+function later(fn, ms) { const g = G, tok = g.seq; setTimeout(() => { if (G === g && g.seq === tok) fn(); }, ms); }
 
 function step() {
   render();
@@ -466,7 +467,7 @@ async function aiMain() {
   const g = G, seq = g.seq;
   const moves = g.hist.slice(1).map(h => h.usi);
   let usi;
-  try { usi = chooseMove(await Engine.search(moves, g.level), g.level); }
+  try { usi = chooseMove(await Engine.search(moves, g.level, g.base), g.level); }
   catch (e) { if (G === g && g.seq === seq) msg(e.message + "。「開始」でやり直せます。", "bad"); return; }
   if (G !== g || g.seq !== seq) return;
   g.busy = false;
@@ -658,6 +659,7 @@ function render() {
     $("b-declare").disabled = !(playing && canDeclare(G.pos, G.turn));
   }
   renderKifu();
+  if (!G.versus) $("b-release").disabled = G.view === null && G.phase === "done";
 }
 
 // ---------- 棋譜 ----------
@@ -751,6 +753,24 @@ async function swapAi() {
   $("choice").hidden = true;
   step();
 }
+// 後の先ルールの体験中に、縛りを解いて、今の局面(過去の局面の表示中なら、その局面)からふたりで指す
+function release() {
+  const old = G, i = old.view !== null ? old.view : old.hist.length - 1, bottom = bottomSide();
+  const hist = old.hist.slice(0, i + 1).map(h => Object.assign({}, h,
+    {node: null, key: posKey(h.pos, h.turn), check: h.tag === "main" && inCheck(h.pos, h.turn), result: null}));
+  const h = hist[i];
+  G = {versus: true, ai: null, level: null, puz: null, base: "sfen " + old.puz.sfen, pos: h.pos, node: null, turn: h.turn, phase: h.phase,
+    last: h.last.slice(), sel: null, pending: null, busy: false, seq: 0, view: null, result: null, hist};
+  S.flip = bottom === GOTE;   // 盤の向きは変えない
+  setMode(true);
+  $("mode").value = "versus"; showOptions();
+  // 詰まされた直後の局面なら、特典の手順から続ける
+  if (G.phase === "main" && !hasLegalMove(G.pos, G.turn)) {
+    if (G.turn !== GOTE || !inCheck(G.pos, GOTE)) return finish({winner: 1 - G.turn, text: "詰み"});
+    G.phase = h.phase = "capture";
+  }
+  step();
+}
 async function start() {
   if (G && G.versus && G.phase !== "done" && G.hist.length > 1 && !confirm("今の対局をやめて、新しく始めますか?")) return;
   const mode = $("mode").value;
@@ -766,6 +786,7 @@ async function start() {
 $("mode").onchange = showOptions;
 $("b-start").onclick = start;
 $("b-swap").onclick = swapAi;
+$("b-release").onclick = release;
 // 強さは、AI対局の途中で変えると次の手から反映する
 $("ai-level").onchange = () => { if (G && G.versus && G.ai !== null) G.level = LEVELS[$("ai-level").value]; };
 showOptions();
