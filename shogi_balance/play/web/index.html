@@ -689,7 +689,12 @@ function renderKifu() {
     const b2 = document.createElement("button"); b2.textContent = "現在に戻る"; b2.onclick = () => viewAt(G.hist.length - 1);
     box.appendChild(b1); box.appendChild(b2); vb.appendChild(box);
   }
-  if (curLi) curLi.scrollIntoView({block: "nearest"});
+  // 今の手が見えるように、棋譜の枠の中だけをスクロールする(scrollIntoView はページ全体も動かす)
+  if (curLi) {
+    const o = ol.getBoundingClientRect(), r = curLi.getBoundingClientRect();
+    if (r.top < o.top) ol.scrollTop -= o.top - r.top;
+    else if (r.bottom > o.bottom) ol.scrollTop += r.bottom - o.bottom;
+  }
 }
 function viewAt(i) {
   if (!G) return;
