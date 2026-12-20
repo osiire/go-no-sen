@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>後の先ルール将棋</title>
 <style>
-  :root { --cs: min(10vw, 52px); --ink: #2b2118; --accent: #c0392b; }
+  :root { --cs: min(9.5vw, 52px); --ink: #2b2118; --accent: #c0392b; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; color: var(--ink); background: #f6f1e7; }
   main { max-width: 900px; margin: 0 auto; padding: 12px 10px 40px; }
@@ -49,8 +49,11 @@
   .chip.mine { cursor: pointer; }
   .chip.selected { outline: 3px solid #2e7d32; }
   .chip.hint, .cell.hint { box-shadow: 0 0 0 3px #ffb300 inset, 0 0 10px 2px #ffb300; }
-  #board { display: grid; grid-template-columns: repeat(9, var(--cs)); grid-template-rows: repeat(9, var(--cs)); width: calc(var(--cs) * 9); margin: 4px auto;
-           background: #e6bf72; border: 2px solid #5a4421; }
+  #board { display: grid; grid-template-columns: repeat(9, var(--cs)); grid-template-rows: repeat(9, var(--cs)); width: calc(var(--cs) * 9 + 4px);
+           background: #e6bf72; border: 2px solid #5a4421; color: var(--ink); font-size: 1rem; }
+  #board-wrap { display: grid; grid-template-columns: auto 1.2em; width: max-content; margin: 4px auto; font-size: .8rem; color: #6b5d4b; user-select: none; }
+  #files { display: grid; grid-template-columns: repeat(9, var(--cs)); padding: 0 2px; text-align: center; }
+  #ranks { display: grid; grid-template-rows: repeat(9, var(--cs)); padding: 2px 0; align-items: center; justify-items: center; }
   .cell { border: 1px solid #8a6d3b; display: flex; align-items: center; justify-content: center; position: relative; user-select: none; cursor: pointer;
           font-size: calc(var(--cs) * .62); font-weight: 700; line-height: 1; }
   .cell.last { background: #f2e08a; }
@@ -101,7 +104,7 @@
   <div class="play">
     <div class="left">
       <div class="hand" id="hand-top"></div>
-      <div id="board"></div>
+      <div id="board-wrap"><div id="files"></div><span></span><div id="board"></div><div id="ranks"></div></div>
       <div class="hand" id="hand-bottom"></div>
       <div class="bar" id="vsbar" hidden>
         <button id="b-swap">AIと対局する</button>
@@ -622,6 +625,10 @@ function render() {
   const hint = hintSets();
   const V = G.view !== null ? G.hist[G.view] : null;
   const pos = V ? V.pos : G.pos, last = V ? V.last : G.last;
+  // 符号(筋は上、段は右。反転に合わせる)
+  for (const [id, label] of [["files", i => KFILE[flip ? i + 1 : 9 - i]], ["ranks", i => KRANK[flip ? 8 - i : i]]]) {
+    $(id).replaceChildren(...[...Array(9).keys()].map(i => { const e = document.createElement("span"); e.textContent = label(i); return e; }));
+  }
   for (let vr = 0; vr < 9; vr++) for (let vc = 0; vc < 9; vc++) {
     const idx = flip ? (8 - vr) * 9 + (8 - vc) : vr * 9 + vc;
     const d = document.createElement("div"); d.className = "cell";
