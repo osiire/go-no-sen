@@ -9,8 +9,6 @@
 
 手元で開くときは `python3 shogi_balance/play/serve.py`(AI対局はこの方法が必要。ふたりで対局と問題は [`index.html`](shogi_balance/play/web/index.html) を直接開いても遊べます)。使い方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
 
-1枚まとめと仕様(PDF): [`docs/go-no-sen-summary.pdf`](docs/go-no-sen-summary.pdf)
-
 ## 1. 目的
 後手に有利なルールを考案し、先後互角の戦いを実現したい。
 
@@ -56,6 +54,8 @@
 分かったこと:
 - 通常ルールでは、どの評価関数でも先手が57〜60%勝つ。
 - **後の先ルールを入れるだけで、先手の勝率は通常の57〜60%から48〜51%に下がり、互角に近づいた**。評価関数は後の先ルールを知らないのに、4つとも同じ向きに効いた。
+
+自己対局の棋譜の一部(NAGISA、評価値グラフ付き、KIFダウンロード可): [棋譜を見る](https://osiire.github.io/go-no-sen/kifu.html)
 
 ### 再現の方法
 パッチは [`shogi_balance/patches/`](shogi_balance/patches/) にある(審判・探索・ビルドスクリプトの3本ずつ)。

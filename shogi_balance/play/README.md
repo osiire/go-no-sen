@@ -45,6 +45,14 @@ GitHub Pages ではヘッダーを指定できないので、`web/coi-sw.js`(サ
 - 光っている駒が、後の先が使える手を指せる駒。
 - 棋譜は盤の右(狭い画面では下)に出る。棋譜の手をクリックするか ←→ キーで、過去の局面を見られる(盤は操作できない)。「ここから指し直す」でその局面からやり直し、「現在に戻る」で元に戻る。
 
+## 棋譜を見る(`web/kifu.html`)
+NAGISA_V3.1 の自己対局(後の先ルール、1手20万ノード)から選んだ40局(先手勝ち20・後手勝ち20)を、評価値のグラフ付きで再生できる。体験アプリ(`index.html`)とは別のページ(公開時は `kifu.html` の URL)で、体験アプリからのリンクはない。トップの README からリンクしている。
+- 各局を、◀▶・スライダー・←→キー・自動再生・グラフのクリックで見られる。
+- KIF(UTF-8、拡張子 `.kifu`)を、1局ずつ、または40局まとめて(ZIP)ダウンロードできる。各手の下に、先手から見た評価値を `*#評価値=` のコメントで入れている(序盤8手は評価値なし)。
+- 選び方: 80手以上、投了で終わった勝負あり、終局前の40手を除いて |評価値| が300以内、序盤8手が同じ棋譜は1局だけ。残りは評価値の平均が小さい順。
+- 作り直し: `python3 -I select_kifu.py <selfplay.py の結果.jsonl> data/kifu_pick.json 20` → `python3 -I gen_kifu.py`(`web/kifu/`、`web/kifu.js` ができる)。検査は `python3 -m unittest tests.test_kifu`(`cshogi` が要る)。
+- この40局に、特典(詰まされた後手の1手)が成立した対局はない。
+
 ## 出題の作り直し
 1. `cd shogi_balance && g++ -O2 -std=c++17 -I . -o work/go_no_sen_judge tests/go_no_sen_judge.cpp`(特典判定。`bonus.h` を使う)
 2. `python3 -I play/gen_puzzles.py play/data/puzzles.json 3 <自己対局の結果.jsonl> ...`(`selfplay.py` の結果から。先手が勝って、最後に後手が詰まされた対局の終盤を調べる。`cshogi` が要る。`taskset`・`nice` で軽くすること)

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>後の先ルールの棋譜(NAGISA自己対局)</title>
+<style>
+  :root { --cs: min(9.5vw, 46px); --ink: #2b2118; --accent: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; color: var(--ink); background: #f6f1e7; }
+  main { max-width: 940px; margin: 0 auto; padding: 12px 10px 40px; }
+  h1 { font-size: 1.25rem; margin: 6px 0 2px; }
+  .sub { font-size: .85rem; color: #6b5d4b; margin: 0 0 10px; line-height: 1.6; }
+  a { color: #1a5fb4; }
+  [hidden] { display: none !important; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #8a6d3b; background: #f0d9a0; color: var(--ink); cursor: pointer; }
+  button:hover { background: #ecc980; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: #8e2a20; color: #fff; }
+  select { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #8a6d3b; background: #fff; color: var(--ink); max-width: 100%; }
+  #menu { background: #fff9ec; border: 1px solid #dccfb4; border-radius: 6px; padding: 8px 10px; gap: 12px; }
+  .play { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .left { flex: 0 0 auto; max-width: 100%; }
+  #list { flex: 1 1 200px; min-width: 200px; max-width: 320px; background: #fff9ec; border: 1px solid #dccfb4; border-radius: 6px; padding: 8px; font-size: .88rem; }
+  #list h2 { font-size: .95rem; margin: 0 0 6px; }
+  #list ol { list-style: none; margin: 0; padding: 0; max-height: calc(var(--cs) * 9 + 120px); overflow-y: auto; }
+  #list li { padding: 3px 6px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  #list li:hover { background: #f0e2bd; }
+  #list li.cur { background: #f2e08a; font-weight: 700; }
+  #list li.sep { cursor: default; font-size: .78rem; color: #6b5d4b; background: #efe6cf; justify-content: center; }
+  #list li .n { width: 2.2em; text-align: right; color: #6b5d4b; }
+  #list li .e { margin-left: auto; font-size: .75rem; color: #6b5d4b; font-weight: 400; }
+  .hand { display: flex; gap: 6px; align-items: center; min-height: calc(var(--cs) * .95); flex-wrap: wrap; padding: 2px 4px; }
+  .hand .label { font-size: .75rem; color: #6b5d4b; width: 3.4em; }
+  .chip { position: relative; width: calc(var(--cs) * .85); height: calc(var(--cs) * .95); border: 1px solid #8a6d3b; background: #f5dc9c; border-radius: 4px;
+          display: flex; align-items: center; justify-content: center; font-size: calc(var(--cs) * .55); font-weight: 700; user-select: none; }
+  .chip small { position: absolute; right: 1px; bottom: 0; font-size: .38em; font-weight: 400; }
+  .chip.up { transform: rotate(180deg); }
+  #board { display: grid; grid-template-columns: repeat(9, var(--cs)); grid-template-rows: repeat(9, var(--cs)); width: calc(var(--cs) * 9 + 4px);
+           background: #e6bf72; border: 2px solid #5a4421; }
+  #board-wrap { display: grid; grid-template-columns: auto 1.2em; width: max-content; margin: 4px auto; font-size: .8rem; color: #6b5d4b; user-select: none; }
+  #files { display: grid; grid-template-columns: repeat(9, var(--cs)); padding: 0 2px; text-align: center; }
+  #ranks { display: grid; grid-template-rows: repeat(9, var(--cs)); padding: 2px 0; align-items: center; justify-items: center; }
+  .cell { border: 1px solid #8a6d3b; display: flex; align-items: center; justify-content: center; user-select: none;
+          font-size: calc(var(--cs) * .62); font-weight: 700; line-height: 1; }
+  .cell.last { background: #f2e08a; }
+  .piece { display: block; }
+  .piece.opp { transform: rotate(180deg); }
+  .piece.prom { color: var(--accent); }
+  #info { min-height: 3.2em; padding: 8px 10px; background: #fff; border-left: 5px solid #8a6d3b; border-radius: 4px; margin: 8px 0; line-height: 1.55; font-size: .92rem; }
+  .left .bar { justify-content: center; }
+  #slider { width: 100%; }
+  #graph { background: #fff; border: 1px solid #dccfb4; border-radius: 6px; width: 100%; height: 150px; display: block; cursor: pointer; touch-action: none; }
+  .gwrap { max-width: 940px; margin-top: 10px; }
+  .gwrap p { font-size: .8rem; color: #6b5d4b; margin: 4px 0 0; line-height: 1.55; }
+  footer { font-size: .75rem; color: #6b5d4b; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>後の先ルールの棋譜(NAGISA自己対局)</h1>
+  <p class="sub">後の先ルールで、NAGISA_V3.1どうしが指した自己対局(1手20万ノード)から、<b>終盤まで評価値が偏らなかった</b>棋譜を、先手勝ち・後手勝ち各20局選びました。評価値のグラフ付きで再生でき、KIFでダウンロードできます。
+  <a href="index.html">← 体験アプリに戻る</a></p>
+
+  <div class="bar" id="menu">
+    <label>棋譜 <select id="sel"></select></label>
+    <a id="dl-one" href="#" download><button type="button">この棋譜をダウンロード(KIF)</button></a>
+    <a id="dl-all" href="kifu/go-no-sen-nagisa-kifu.zip" download><button type="button" class="primary">40局まとめてダウンロード(ZIP)</button></a>
+  </div>
+
+  <div class="play">
+    <div class="left">
+      <div class="hand" id="hand-top"></div>
+      <div id="board-wrap"><div id="files"></div><span></span><div id="board"></div><div id="ranks"></div></div>
+      <div class="hand" id="hand-bottom"></div>
+      <div class="bar">
+        <button id="b-first" title="最初 (Home)">⏮</button>
+        <button id="b-prev" title="1手戻る (←)">◀</button>
+        <button id="b-play" title="自動再生">▶ 再生</button>
+        <button id="b-next" title="1手進む (→)">▶|</button>
+        <button id="b-last" title="最後 (End)">⏭</button>
+        <button id="b-flip">盤を反転</button>
+      </div>
+      <input type="range" id="slider" min="0" value="0">
+      <div id="info"></div>
+    </div>
+    <aside id="list">
+      <h2>棋譜(クリックでその局面へ)</h2>
+      <ol id="moves"></ol>
+    </aside>
+  </div>
+
+  <div class="gwrap">
+    <svg id="graph" viewBox="0 0 900 150" preserveAspectRatio="none"></svg>
+    <p>評価値のグラフ(先手から見た評価値。上が先手有利、±1000で切っています。グラフをクリックするとその局面へ)。評価値は、その手を指した側のNAGISAの探索の値です。序盤8手は、同じ序盤を通常ルールと後の先ルールで使うために決めた手で、評価値はありません。
+    この40局には、後の先の特典(詰まされた後手の1手)が成立した対局はありません。後の先は、特典を避ける読みの変化として、先手の勝率に効いています。</p>
+  </div>
+  <footer>
+    <p>NAGISA_V3.1 に後の先ルールのパッチを当てて自己対局しました。選び方は <code>select_kifu.py</code>、KIFの作り方は <code>gen_kifu.py</code> にあります。KIFは UTF-8(拡張子 .kifu)で、各手の下に <code>*#評価値=</code> のコメントを入れています。
+    <a href="https://github.com/osiire/go-no-sen">ソースコード</a>(GPL-3.0)。</p>
+  </footer>
+</main>
+<script src="kifu.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const OPENING = 8, CLIP = 1000;
+const NAME = {P:"歩",L:"香",N:"桂",S:"銀",G:"金",B:"角",R:"飛",K:"玉","+P":"と","+L":"成香","+N":"成桂","+S":"成銀","+B":"馬","+R":"龍"};
+const SHOW = {P:"歩",L:"香",N:"桂",S:"銀",G:"金",B:"角",R:"飛",K:"玉","+P":"と","+L":"杏","+N":"圭","+S":"全","+B":"馬","+R":"龍"};
+const ZF = "１２３４５６７８９", ZR = "一二三四五六七八九";
+const HAND = ["R","B","G","S","N","L","P"];
+const START = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL";
+const sq = u => [+u[0], "abcdefghi".indexOf(u[1]) + 1];
+
+function startBoard() {
+  const b = {};
+  START.split("/").forEach((row, r) => { let c = 0; for (const ch of row) {
+    if (/\d/.test(ch)) c += +ch; else { b[(9 - c) + "," + (r + 1)] = [ch === ch.toUpperCase() ? 0 : 1, ch.toUpperCase()]; c++; } } });
+  return b;
+}
+// 棋譜から、各手の後の局面(盤・持ち駒・直前の手)と指し手の表記を作る
+function build(g) {
+  const moves = g.moves.split(" ");
+  let board = startBoard(), hands = [{}, {}], prev = null;
+  const states = [{board: Object.assign({}, board), hands: [{}, {}], last: null, text: "開始局面"}];
+  moves.forEach((u, i) => {
+    const color = i % 2;
+    board = Object.assign({}, board); hands = [Object.assign({}, hands[0]), Object.assign({}, hands[1])];
+    let text, dst;
+    if (u[1] === "*") {
+      dst = sq(u.slice(2, 4)); const k = u[0];
+      hands[color][k]--; if (!hands[color][k]) delete hands[color][k];
+      board[dst.join(",")] = [color, k];
+      text = ZF[dst[0] - 1] + ZR[dst[1] - 1] + NAME[k] + "打";
+    } else {
+      const src = sq(u.slice(0, 2)); dst = sq(u.slice(2, 4)); const promo = u.endsWith("+");
+      const piece = board[src.join(",")], cap = board[dst.join(",")];
+      if (cap) { const base = cap[1].replace("+", ""); hands[color][base] = (hands[color][base] || 0) + 1; }
+      delete board[src.join(",")];
+      board[dst.join(",")] = [color, promo ? "+" + piece[1] : piece[1]];
+      text = (prev && prev[0] === dst[0] && prev[1] === dst[1] ? "同　" : ZF[dst[0] - 1] + ZR[dst[1] - 1]) + NAME[piece[1]] + (promo ? "成" : "") + "(" + src[0] + src[1] + ")";
+    }
+    prev = dst;
+    states.push({board, hands, last: dst.join(","), text: (color ? "△" : "▲") + text});
+  });
+  return states;
+}
+
+let cur = 0, n = 0, states = [], flip = false, timer = null;
+const evText = v => v == null ? "" : Math.abs(v) >= 30000 ? (v > 0 ? "先手の詰み" : "後手の詰み") : (v > 0 ? "+" : "") + v;
+const evLabel = v => v == null ? "" : Math.abs(v) >= 30000 ? evText(v) : (v === 0 ? "互角" : v > 0 ? "先手有利 " + evText(v) : "後手有利 " + evText(v));
+
+function load(i) {
+  stop(); cur = i;
+  const g = KIFU[i]; states = build(g);
+  const el = $("moves"); el.innerHTML = "";
+  states.forEach((s, k) => {
+    const li = document.createElement("li");
+    li.dataset.k = k;
+    if (k === 0) li.innerHTML = '<span class="n"></span><span>開始局面</span>';
+    else {
+      const v = g.ev[k - 1];
+      li.innerHTML = `<span class="n">${k}</span><span>${s.text}</span><span class="e">${evText(v)}</span>`;
+    }
+    li.onclick = () => go(k);
+    el.appendChild(li);
+    if (k === OPENING) { const sep = document.createElement("li"); sep.className = "sep"; sep.textContent = "ここまで序盤8手(評価値なし)"; el.appendChild(sep); }
+  });
+  $("slider").max = g.plies;
+  $("dl-one").href = "kifu/" + g.file; $("dl-one").setAttribute("download", g.file);
+  drawGraph(); go(g.plies);
+}
+function go(k) {
+  n = Math.max(0, Math.min(KIFU[cur].plies, k));
+  $("slider").value = n; render(); markList(); drawCursor();
+}
+function render() {
+  const s = states[n], g = KIFU[cur];
+  const bottom = flip ? 1 : 0;
+  const cells = [], files = [], ranks = [];
+  for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+    const y = bottom === 0 ? r + 1 : 9 - r, x = bottom === 0 ? 9 - c : c + 1, key = x + "," + y, p = s.board[key];
+    const cls = "cell" + (s.last === key ? " last" : "");
+    cells.push(`<div class="${cls}">${p ? `<span class="piece${p[0] !== bottom ? " opp" : ""}${p[1][0] === "+" ? " prom" : ""}">${p[1] === "K" && p[0] === 1 ? "王" : SHOW[p[1]]}</span>` : ""}</div>`);
+  }
+  $("board").innerHTML = cells.join("");
+  for (let c = 0; c < 9; c++) files.push(`<span>${ZF[(bottom === 0 ? 9 - c : c + 1) - 1]}</span>`);
+  for (let r = 0; r < 9; r++) ranks.push(`<span>${ZR[(bottom === 0 ? r + 1 : 9 - r) - 1]}</span>`);
+  $("files").innerHTML = files.join(""); $("ranks").innerHTML = ranks.join("");
+  const hand = (color, el) => {
+    const h = s.hands[color];
+    el.innerHTML = `<span class="label">${color ? "後手" : "先手"}</span>` +
+      (HAND.filter(k => h[k]).map(k => `<span class="chip${color !== bottom ? " up" : ""}">${SHOW[k]}${h[k] > 1 ? `<small>${h[k]}</small>` : ""}</span>`).join("") || '<span style="font-size:.8rem;color:#6b5d4b">なし</span>');
+  };
+  hand(1 - bottom, $("hand-top")); hand(bottom, $("hand-bottom"));
+  const v = n >= 1 ? g.ev[n - 1] : null;
+  let t = n === 0 ? "開始局面" : `${n}手目 ${s.text}`;
+  if (v != null) t += `　評価値 ${evLabel(v)}`;
+  else if (n >= 1 && n <= OPENING) t += "　(序盤の手。評価値なし)";
+  if (n === g.plies) t += `　${g.plies % 2 ? "後手" : "先手"}が投了して、${g.winner ? "後手" : "先手"}の勝ち。`;
+  $("info").textContent = t;
+}
+function markList() {
+  const el = $("moves");
+  el.querySelectorAll("li.cur").forEach(x => x.classList.remove("cur"));
+  const li = el.querySelector(`li[data-k="${n}"]`);
+  if (li) { li.classList.add("cur"); const top = li.offsetTop - el.offsetTop - el.clientHeight / 2; el.scrollTop = Math.max(0, top); }
+}
+// 評価値のグラフ
+const GW = 900, GH = 150, PAD = 6;
+function gx(k) { return PAD + (GW - 2 * PAD) * k / (KIFU[cur].plies + 1); }
+function gy(v) { const c = Math.max(-CLIP, Math.min(CLIP, v)); return GH / 2 - (GH / 2 - PAD) * c / CLIP; }
+function drawGraph() {
+  const g = KIFU[cur], pts = [];
+  g.ev.forEach((v, i) => { if (v != null) pts.push(gx(i + 1).toFixed(1) + "," + gy(v).toFixed(1)); });
+  const grid = [-500, 0, 500].map(v => `<line x1="0" x2="${GW}" y1="${gy(v)}" y2="${gy(v)}" stroke="${v ? "#e5dcc8" : "#a89878"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join("");
+  $("graph").innerHTML =
+    `<rect x="${gx(0)}" y="0" width="${gx(OPENING + 1) - gx(0)}" height="${GH}" fill="#efe6cf"/>` + grid +
+    `<polyline points="${pts.join(" ")}" fill="none" stroke="#c0392b" stroke-width="2" vector-effect="non-scaling-stroke"/>` +
+    `<line id="gcur" x1="0" x2="0" y1="0" y2="${GH}" stroke="#2e7d32" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+}
+function drawCursor() { const l = $("gcur"); if (l) { const x = gx(n).toFixed(1); l.setAttribute("x1", x); l.setAttribute("x2", x); } }
+function graphPick(e) {
+  const r = $("graph").getBoundingClientRect(), x = (e.clientX - r.left) / r.width * GW;
+  go(Math.round((x - PAD) / (GW - 2 * PAD) * (KIFU[cur].plies + 1)));
+}
+function play() { if (timer) return stop(); $("b-play").textContent = "■ 停止"; if (n >= KIFU[cur].plies) go(0);
+  timer = setInterval(() => { if (n >= KIFU[cur].plies) return stop(); go(n + 1); }, 600); }
+function stop() { if (timer) { clearInterval(timer); timer = null; } $("b-play").textContent = "▶ 再生"; }
+
+// 画面
+(function init() {
+  const sel = $("sel");
+  const label = k => `${k.winner ? "後手勝ち" : "先手勝ち"} 局${k.game}(${k.plies}手)`;
+  [[0, "先手勝ち"], [1, "後手勝ち"]].forEach(([w, name]) => {
+    const og = document.createElement("optgroup"); og.label = name;
+    KIFU.forEach((k, i) => { if (k.winner === w) { const o = document.createElement("option"); o.value = i; o.textContent = label(k); og.appendChild(o); } });
+    sel.appendChild(og);
+  });
+  sel.onchange = () => load(+sel.value);
+  $("b-first").onclick = () => { stop(); go(0); };
+  $("b-prev").onclick = () => { stop(); go(n - 1); };
+  $("b-next").onclick = () => { stop(); go(n + 1); };
+  $("b-last").onclick = () => { stop(); go(KIFU[cur].plies); };
+  $("b-play").onclick = play;
+  $("b-flip").onclick = () => { flip = !flip; render(); };
+  $("slider").oninput = e => { stop(); go(+e.target.value); };
+  const gr = $("graph"); let down = false;
+  gr.onpointerdown = e => { down = true; stop(); graphPick(e); };
+  gr.onpointermove = e => { if (down) graphPick(e); };
+  window.addEventListener("pointerup", () => { down = false; });
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowLeft") { stop(); go(n - 1); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { stop(); go(n + 1); e.preventDefault(); }
+    else if (e.key === "Home") { stop(); go(0); }
+    else if (e.key === "End") { stop(); go(KIFU[cur].plies); }
+  });
+  sel.value = 0; load(0);
+})();
+</script>
+</body>
+</html>
