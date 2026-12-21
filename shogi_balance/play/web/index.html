@@ -77,13 +77,12 @@
   <p class="sub">後手の特典「後の先」のある将棋を、初手から2人で指したり、後の先ルールを体験したりするページです。</p>
   <details>
     <summary>後の先ルールとは</summary>
-    <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように進みます。</p>
+    <p>基本は通常の将棋です。ただし<b>後手が詰まされたとき</b>だけ、次のように決めます。</p>
     <ol>
-      <li>先手が、盤上の駒で後手玉を取る(これは先手が2手連続で指す事に注意。王手放置を回避するため。)。</li>
-      <li>後手が1手指す(後手は玉がないので王手放置の制約なし。打ち歩詰めは禁止)。</li>
-      <li>この手で、先手玉を取る、または先手玉を詰ませれば<b>後手の勝ち</b>。できなければ<b>先手の勝ち</b>。</li>
+      <li>後手が<b>王手を無視して</b>1手指せる。ただし玉は動かせない(玉はすでに詰まされているので)。打ち歩詰めは禁止。</li>
+      <li>この手で、先手玉が後手玉以外の駒に王手され、先手に王手を外す手(玉を逃がす・王手の駒を取る・合駒)がなければ<b>後手の勝ち</b>。そうでなければ<b>先手の勝ち</b>。</li>
     </ol>
-    <p><b>ふたりで対局</b>: 1台の画面で、初手から交互に指します。特典の後手の1手で、先手玉を取るか詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
+    <p><b>ふたりで対局</b>: 1台の画面で、初手から交互に指します。後手が詰まされたら、後手の王手放置の1手で先手玉を詰ませれば後手の勝ち、そうでなければその場で先手の勝ちです。千日手(連続王手は王手した側の負け)と入玉宣言(27点法)があります。手数の上限はありません。</p>
     <p><b>AIと対局</b>: 強さ(入門・初級・上級)と手番を選んで指します。ルールはふたりで対局と同じです。</p>
     <p><b>後の先ルールを体験</b>: 後の先が使える局面から始まります。<b>後の先が使える手だけ</b>指せます(光っている駒がヒント)。相手(AI)も後の先が成立するように指します。</p>
   </details>
@@ -243,37 +242,40 @@ function attackersReach(pos, color, target) {
   }
   return false;
 }
+// 先手に、王手を外す手があるか(後手玉を取って外すことはできない。後手玉の利きは盤に残る)
 function senteHasSafeMove(pos) {
+  const gk = kingIdx(pos, GOTE);
   for (const m of allMoves(pos, SENTE)) {
+    if (!m.drop && m.dst === gk) continue;
     const q = applyMove(pos, SENTE, m), sk = kingIdx(q, SENTE);
     if (sk < 0 || !attackersReach(q, GOTE, sk)) return true;
   }
   return false;
 }
-// 先手が後手玉を取った直後(後手番、後手に玉なし)で、後手の勝ちにつながる1手目の一覧
-function goteWinningFirstMoves(pos) {
-  const sk = kingIdx(pos, SENTE), out = [];
-  for (const m of allMoves(pos, GOTE)) {
-    if (!m.drop && m.dst === sk) { out.push(m); continue; }
-    const q = applyMove(pos, GOTE, m);
-    if (senteHasSafeMove(q)) continue;
-    if (m.drop === "P" && boardMoves(q, GOTE, m.dst).some(x => x.dst === sk)) continue; // 打ち歩詰め
-    out.push(m);
+// 先手玉が、後手玉以外の後手の駒に王手されているか(後手玉は盤に残り、線をふさぐ)
+function checkedByNonKing(pos) {
+  const sk = kingIdx(pos, SENTE), gk = kingIdx(pos, GOTE);
+  for (let i = 0; i < 81; i++) {
+    const p = pos.b[i];
+    if (p && p.c === GOTE && i !== gk && boardMoves(pos, GOTE, i).some(m => m.dst === sk)) return true;
   }
-  return out;
+  return false;
 }
-const goteKingCaptures = pos => { const sk = kingIdx(pos, SENTE);
-  return allMoves(pos, GOTE).filter(m => !m.drop && m.dst === sk); };
-function senteKingCaptures(pos) { const gk = kingIdx(pos, GOTE), out = [];
-  pos.b.forEach((p, i) => { if (p && p.c === SENTE) for (const m of boardMoves(pos, SENTE, i)) if (m.dst === gk) out.push(m); });
-  return out; }
+// 後手が詰まされた局面で、後手が指せる手(玉は動かせない。打ち歩詰めは反則)
+function bonusMoves(pos) {
+  return allMoves(pos, GOTE).filter(m => (m.drop || pos.b[m.src].k !== "K") && !isDropPawnMate(pos, GOTE, m));
+}
+// 後手が詰まされた局面で、先手玉を詰ませる手の一覧
+function goteWinningFirstMoves(pos) {
+  return bonusMoves(pos).filter(m => { const q = applyMove(pos, GOTE, m); return checkedByNonKing(q) && !senteHasSafeMove(q); });
+}
 
 // ---------- 本将棋の規則(2人対局) ----------
 const START_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const inCheck = (pos, color) => attackersReach(pos, 1 - color, kingIdx(pos, color));
 const keepsKingSafe = (pos, color, m) => !inCheck(applyMove(pos, color, m), color);
 const hasLegalMove = (pos, color) => allMoves(pos, color).some(m => keepsKingSafe(pos, color, m));
-// 打ち歩詰め: 打った歩が王手で、相手に逃れる手がない(後の先の特典中も同じ。特典中の後手は玉がない)
+// 打ち歩詰め: 打った歩が王手で、相手に逃れる手がない(後の先の特典中も同じ)
 function isDropPawnMate(pos, color, m) {
   if (m.drop !== "P") return false;
   const q = applyMove(pos, color, m), k = kingIdx(q, 1 - color);
@@ -339,7 +341,7 @@ function startPuzzle() {
 }
 
 const SIDE = ["先手", "後手"];
-const mover = () => G.phase === "main" ? G.turn : (G.phase === "capture" ? SENTE : GOTE);
+const mover = () => G.phase === "main" ? G.turn : GOTE;
 // 盤の手前に表示する側
 const bottomSide = () => G && G.versus ? ((G.ai === SENTE ? GOTE : SENTE) ^ (S.flip ? 1 : 0)) : S.user;
 
@@ -371,14 +373,13 @@ function userToMove() {
   if (G.versus) return G.phase !== "done" && mover() !== G.ai;
   switch (G.phase) {
     case "main": return G.turn === S.user;
-    case "capture": return S.user === SENTE;
     case "g1": return S.user === GOTE;
   }
   return false;
 }
-const TAG = {capture: "(特典①: 先手が後手玉を取る)", g1: "(特典②)"};
+const TAG = {g1: "(特典: 後手の王手放置の1手)"};
 const PHASE_LABEL = {
-  main: "本筋(後手が詰まされるまで)", capture: "特典 ① 先手が後手玉を取る(通常の将棋ならここで終局)", g1: "特典 ② 後手の1手(先手玉を取る、または詰ませる)", done: "終了",
+  main: "本筋(後手が詰まされるまで)", g1: "特典 後手の1手(王手放置。先手玉を詰ませる)", done: "終了",
 };
 
 // ユーザーが今選べる手(受け付ける手)と、反則でない手(擬似合法手)
@@ -386,8 +387,7 @@ function accepted() {
   const pos = G.pos;
   switch (G.phase) {
     case "main": return G.versus ? legalMoves(pos, G.turn) : Object.keys(G.node).map(parseUsi);
-    case "capture": return senteKingCaptures(pos);
-    case "g1": return G.versus ? allMoves(pos, GOTE).filter(m => !isDropPawnMate(pos, GOTE, m)) : goteWinningFirstMoves(pos);
+    case "g1": return G.versus ? bonusMoves(pos) : goteWinningFirstMoves(pos);
   }
   return [];
 }
@@ -415,8 +415,8 @@ function step() {
   render();
   $("phase").textContent = G.versus && G.phase === "main" ? `${G.hist.length}手目` : PHASE_LABEL[G.phase];
   if (G.phase === "main" && G.node === 1) {
-    G.phase = G.hist[G.hist.length - 1].phase = "capture";   // 棋譜から戻っても、特典の手順から続くように
-    msg("後手が詰まされました。ここから「後の先」の手順です。先手が続けて後手玉を取り(ルールどおり、先手が2手続きます)、そのあと 後手が1手指します。", "good");
+    G.phase = G.hist[G.hist.length - 1].phase = "g1";   // 棋譜から戻っても、特典から続くように
+    msg("後手が詰まされました(通常の将棋ならここで終局)。ここから「後の先」です。後手が、王手を無視して(玉は動かせません)1手指します。", "good");
     return later(step, userToMove() ? 0 : 2600);
   }
   if (G.phase === "done") { if (G.versus) msg(resultText(G.result), "good"); return; }
@@ -429,17 +429,15 @@ function step() {
     const check = G.phase === "main" && inCheck(G.pos, G.turn);
     const hints = {
       main: `${SIDE[G.turn]}の番です。` + (check ? "王手です。" : ""),
-      capture: "後手が詰まされました(通常の将棋ならここで終局)。後の先の手順です。先手は続けて、盤上の駒で後手玉を取ってください(取れる駒が光っています)。",
-      g1: "後手の特典の1手です。先手玉を取るか詰ませれば後手の勝ち、そうでなければ先手の勝ちです。王手放置の制約はありません。",
+      g1: "後手の特典の1手です。王手を無視して指せます(玉は動かせません)。先手玉を詰ませれば後手の勝ち、そうでなければ先手の勝ちです。",
     };
-    msg(hints[G.phase], G.phase === "capture" || check ? "good" : "");
+    msg(hints[G.phase], G.phase === "g1" || check ? "good" : "");
     return;
   }
   if (userToMove()) {
     const hints = {
       main: "あなたの番です。後の先が使える手を指してください(光っている駒がヒント)。",
-      capture: "後手が詰まされました。後の先の手順では、詰ました先手が続けて後手玉を取ります(先手が2手続きます)。盤上の駒で後手玉を取ってください(取れる駒が光っています)。",
-      g1: "後手の1手です。先手玉を取る、または先手玉を詰ませる(先手に合法手がない状態にする)手を指してください。打ち歩詰めは禁止です。",
+      g1: "後手が詰まされました。後の先で、後手は王手を無視して1手指せます(玉は動かせません)。先手玉を詰ませる(王手をかけて、先手に王手を外す手がない状態にする)手を指してください。打ち歩詰めは禁止です。",
     };
     msg(hints[G.phase]);
     return;
@@ -453,7 +451,6 @@ function aiMove() {
   let m, color;
   switch (G.phase) {
     case "main": m = parseUsi(pick(Object.keys(G.node))); color = G.turn; break;
-    case "capture": m = pick(senteKingCaptures(pos)); color = SENTE; break;
     case "g1": {
       const wins = goteWinningFirstMoves(pos);  // AI対局では、勝てる手がないこともある
       m = pick(wins.length ? wins : accepted()); color = GOTE; break;
@@ -490,7 +487,6 @@ function commit(m, color, byAi) {
   const who = (G.versus && G.ai === null ? SIDE[color] : byAi ? "AI" : "あなた") + (TAG[G.phase] || "");
   switch (G.phase) {
     case "main": if (!G.versus) G.node = G.node[usi]; G.turn ^= 1; break;
-    case "capture": G.phase = "g1"; break;
     case "g1": G.phase = "done"; break;
   }
   G.hist.push({usi, pos: G.pos, node: G.node, turn: G.turn, phase: G.phase, last: G.last.slice(), label: text, tag: movePhase,
@@ -500,22 +496,24 @@ function commit(m, color, byAi) {
     if (movePhase === "main") {
       if (!hasLegalMove(G.pos, G.turn)) {
         // 後手が詰まされたときだけ、特典の手順に進む
-        if (G.turn === GOTE && inCheck(G.pos, GOTE)) { G.phase = G.hist[G.hist.length - 1].phase = "capture"; return step(); }
+        if (G.turn === GOTE && inCheck(G.pos, GOTE)) {
+          G.phase = G.hist[G.hist.length - 1].phase = "g1";
+          if (!bonusMoves(G.pos).length) return bonus(SENTE);   // 後手に指せる手がなければ、その場で先手の勝ち
+          return step();
+        }
         return finish({winner: 1 - G.turn, text: "詰み"});
       }
       const rep = repetitionResult(G.hist);
       if (rep) return finish(rep);
     }
-    // 後手に指せる手がなければ、その場で先手の勝ち
-    if (movePhase === "capture" && !accepted().length) return bonus(SENTE);
-    // 後手の1手で決まる: 先手玉を取ったか、先手に逃れる手がなければ後手の勝ち
-    if (movePhase === "g1") return bonus(kingIdx(G.pos, SENTE) >= 0 && senteHasSafeMove(G.pos) ? SENTE : GOTE);
+    // 後手の1手で決まる: 先手玉が後手玉以外の駒に王手されていて、先手に逃れる手がなければ後手の勝ち
+    if (movePhase === "g1") return bonus(checkedByNonKing(G.pos) && !senteHasSafeMove(G.pos) ? GOTE : SENTE);
     return step();
   }
   if (G.phase === "done") {
     if (!G.counted) { G.counted = true; S.solved++; }
     render();
-    msg(`${who}の手: ${text}。${kingIdx(G.pos, SENTE) < 0 ? "先手玉を取りました" : "先手玉を詰ませました"}。後手の勝ち!後の先が成立しました。(これまでに成立 ${S.solved} 回)`, "good");
+    msg(`${who}の手: ${text}。先手玉を詰ませました。後手の勝ち!後の先が成立しました。(これまでに成立 ${S.solved} 回)`, "good");
     $("b-next").disabled = false;
     return;
   }
@@ -545,7 +543,7 @@ function tryMove(sel, dst) {
       return reject(why, dst);
     }
     if (ps && matches(ps).length) {
-      const why = G.phase === "g1" ? "その手では、先手玉を取る、または詰ませることができません。光っている駒を動かしましょう。" : "その手は指せません。";
+      const why = G.phase === "g1" ? "その手では、先手玉を詰ませることができません。光っている駒を動かしましょう。" : "その手は指せません。";
       return reject(why, dst);
     }
     return reject(G.phase === "main" ? "その手では後の先が使えません。光っている駒を動かしてみましょう(反則の手も指せません)。" : "その手は指せません。", dst);
@@ -594,7 +592,7 @@ function onHand(kind) {
 function hintSets() {
   const cells = new Set(), kinds = new Set();
   if (!G || G.view !== null || G.phase === "done" || !userToMove()) return {cells, kinds};
-  if (G.versus && G.phase !== "capture") return {cells, kinds};
+  if (G.versus) return {cells, kinds};
   for (const m of accepted()) { if (m.drop) kinds.add(m.drop); else cells.add(m.src); }
   return {cells, kinds};
 }
@@ -672,7 +670,7 @@ function renderKifu() {
   const cur = G.view !== null ? G.view : G.hist.length - 1;
   let curLi = null;
   G.hist.forEach((h, i) => {
-    if (h.tag === "capture") {
+    if (h.tag === "g1") {
       const sep = document.createElement("li"); sep.className = "sep";
       sep.textContent = "詰み(通常の将棋ならここで終局)→ 後の先"; ol.appendChild(sep);
     }
@@ -769,7 +767,8 @@ function release() {
   // 詰まされた直後の局面なら、特典の手順から続ける
   if (G.phase === "main" && !hasLegalMove(G.pos, G.turn)) {
     if (G.turn !== GOTE || !inCheck(G.pos, GOTE)) return finish({winner: 1 - G.turn, text: "詰み"});
-    G.phase = h.phase = "capture";
+    G.phase = h.phase = "g1";
+    if (!bonusMoves(G.pos).length) return finish({winner: SENTE, text: "後の先は成立しませんでした"});
   }
   step();
 }

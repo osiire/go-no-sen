@@ -1,0 +1,157 @@
+From 689f608edc72c3ec727333f721ac817790473892 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Mon, 21 Dec 2026 07:48:45 +0000
+Subject: [PATCH 2/2] Go-no-sen: search side for current HEAD (move-limit
+ branches)
+
+With BONUS_RULE=go-no-sen, a checkmated Gote is not simply lost: if the
+bonus move succeeds for Gote, the position is scored as a win for Gote,
+mate_in(ply + 3), in search and qsearch, and at the root (bestmove win).
+The 1-ply mate shortcut is not used for a Sente move after which the bonus
+succeeds. The repetition test and the move-limit branches also look at the
+bonus first.
+
+Ported from the 9.96git patch to the current HEAD (78b7d6e7). With
+BONUS_RULE unset or normal, behaviour is unchanged.
+---
+ .../yaneuraou-engine/yaneuraou-search.cpp     | 54 +++++++++++++++++--
+ 1 file changed, 50 insertions(+), 4 deletions(-)
+
+diff --git a/source/engine/yaneuraou-engine/yaneuraou-search.cpp b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+index 78ebba6c..d3576db1 100644
+--- a/source/engine/yaneuraou-engine/yaneuraou-search.cpp
++++ b/source/engine/yaneuraou-engine/yaneuraou-search.cpp
+@@ -48,6 +48,8 @@
+ #include "../../types.h"
+ #include "../../usi.h"
+ #include "../../usioption.h"
++#define SHOGI_ENGINE_BUILD_TYPES
++#include "../../bonus.h"
+ 
+ #if !STOCKFISH
+ // やねうら王独自の処理で使用する標準ヘッダー。
+@@ -233,6 +235,33 @@ void SearchOptions::add_options(OptionsMap& options) {
+ }
+ 
+ 
++// 後の先: 詰んでいる後手が、最後の特典で勝てるか
++inline bool bonus_mated_gote_wins(const Position& pos) {
++    return Bonus::RULE == 1 && pos.side_to_move() == WHITE && pos.checkers()
++        && Bonus::gote_bonus_wins(Bonus::from_position(pos));
++}
++
++// 後の先: 後手が詰まされている(王手がかかっていて、合法手がない)。
++// 千日手・優等/劣等局面の判定より先に、特典で決着をつけるために使う(詰まされた後手の局面は、
++// 通常ルールなら先手の勝ちだが、後の先ルールでは特典で後手が勝つことがあるため)。
++inline bool bonus_gote_is_mated(const Position& pos) {
++    return Bonus::RULE == 1 && pos.side_to_move() == WHITE && pos.checkers() && pos.is_mated();
++}
++
++// 後の先: 先手の1手詰めの手 m を指すと、後手の特典が成立するか(成立するなら近道には使えない)
++inline bool bonus_blocks_mate1(const Position& pos, Move m) {
++    if (Bonus::RULE != 1 || pos.side_to_move() != BLACK)
++        return false;
++    auto idx = [](Square sq) { return int(rank_of(sq)) * 9 + int(file_of(sq)); };
++    Bonus::Mv mv;
++    if (m.is_drop())
++        mv = {-1, (signed char)idx(m.to_sq()), (signed char)m.move_dropped_piece(), 0};
++    else
++        mv = {(signed char)idx(m.from_sq()), (signed char)idx(m.to_sq()),
++              (signed char)type_of(pos.piece_on(m.from_sq())), (signed char)m.is_promote()};
++    return Bonus::gote_bonus_wins(Bonus::make(Bonus::from_position(pos), 0, mv));
++}
++
+ // -------------------
+ // 🌈 やねうら王独自追加
+ // -------------------
+@@ -698,6 +727,14 @@ void Search::Worker::start_searching() {
+     // 合法手がないならここで投了
+     // ---------------------
+ 
++    if (rootMoves.empty() && bonus_mated_gote_wins(rootPos))
++    {
++        probeResult.bestmove  = Move::win();
++        probeResult.bestscore = mate_in(1);
++        rootMoves.emplace_back(Move::none());
++        goto SKIP_SEARCH;
++    }
++
+     if (rootMoves.empty())
+     {
+         // rootで指し手がない = (将棋だと)詰みの局面である
+@@ -2342,6 +2379,8 @@ SYSV_ABI Value Search::Worker::search(
+ #else
+ 
+ 		auto draw_type = pos.is_repetition(ss->ply);
++        if (draw_type != REPETITION_NONE && bonus_gote_is_mated(pos))
++            return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+         if (draw_type != REPETITION_NONE)
+         { 
+             if (draw_type == REPETITION_DRAW)
+@@ -2361,7 +2400,7 @@ SYSV_ABI Value Search::Worker::search(
+         // 256手目に合法手があっても、その手で相手を詰ませることがあるので確認が必要。
+         // 連続王手の千日手などは上で判定済み。合法手生成は上限超過時にだけ行う。
+         if (pos.game_ply() > search_options.max_moves_to_draw)
+-            return pos.is_mated() ? mated_in(ss->ply)
++            return pos.is_mated() ? (bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply))
+                                  : draw_value(REPETITION_DRAW, pos.side_to_move()) + value_draw(nodes);
+ #endif
+ 
+@@ -2616,6 +2655,8 @@ SYSV_ABI Value Search::Worker::search(
+         if (!ss->inCheck)
+         {
+             move = Mate::mate_1ply(pos);
++            if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                move = Move::none();
+ 
+             if (move != Move::none())
+             {
+@@ -4124,7 +4165,8 @@ moves_loop:  // When in check, search starts here
+ 	// 🤔 (将棋では)合法手がない == 詰まされている なので、rootの局面からの手数で詰まされたという評価値を返す。
+     //     ただし、singular extension中のときは、ttMoveの指し手が除外されているので単にalphaを返すべき。
+     if (!moveCount)
+-        bestValue = excludedMove ? alpha : mated_in(ss->ply);
++        bestValue = excludedMove ? alpha
++                  : bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+ #endif
+ 
+ 	// If there is a move that produces search value greater than alpha,
+@@ -4418,6 +4460,8 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
+     Color us = pos.side_to_move();
+ 
+     auto draw_type = pos.is_repetition(ss->ply);
++    if (draw_type != REPETITION_NONE && bonus_gote_is_mated(pos))
++        return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);
+     if (draw_type != REPETITION_NONE)
+     /*
+ 			📓 なぜvalue_from_tt()が必要なのか？
+@@ -4452,7 +4496,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
+     // 本探索と同様、最後の許容手での詰みを手数上限の引き分けより優先する。
+     // 通常の局面では追加の合法手生成を行わない。
+     if (pos.game_ply() > search_options.max_moves_to_draw)
+-        return pos.is_mated() ? mated_in(ss->ply)
++        return pos.is_mated() ? (bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply))
+                              : draw_value(REPETITION_DRAW, us) + value_draw(nodes);
+ 
+ #endif
+@@ -4633,6 +4677,8 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
+ 
+                 // 1手詰めなのでこの次のnodeで(指し手がなくなって)詰むという解釈
+                 move = Mate::mate_1ply(pos);
++                if (move != Move::none() && bonus_blocks_mate1(pos, move))
++                    move = Move::none();
+                 if (move != Move::none())
+                 {
+                     bestValue = mate_in(ss->ply + 1);
+@@ -4947,7 +4993,7 @@ Value Search::Worker::qsearch(Position& pos, Stack* ss, Value alpha, Value beta)
+ 		// 💡 合法手は存在しないはずだから指し手生成してもすぐに終わるだろうから
+         //     このassertはそんなに遅くはない。
+         ASSERT_LV5(!MoveList<LEGAL_ALL>(pos).size());
+-		return mated_in(ss->ply);  // Plies to mate from the root
++		return bonus_mated_gote_wins(pos) ? mate_in(ss->ply + 3) : mated_in(ss->ply);  // Plies to mate from the root
+                                    // rootから詰みまでの手数。
+     }
+ #endif
+-- 
+2.53.0
+

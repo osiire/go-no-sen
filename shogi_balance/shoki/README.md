@@ -1,3 +1,14 @@
+# 後の先ルール 初期版(shoki)
+
+> **これは、最初に公開した版(初期版)の資料と結果です。** 現在の「後の先ルール」は、このルールを簡単にしたもので、リポジトリの最上位の [`README.md`](../../README.md) にあります。名前は同じ「後の先」ですが、ルールが違います。
+>
+> - **初期版**: 後手が詰まされたあと、先手が後手玉を取り(先手の2手連続)、後手・先手・後手と1手ずつ指して、最後の後手の手で先手玉を取れば後手の勝ち。
+> - **今の後の先**: 後手が詰まされたとき、後手玉は動かさず、王手を無視して後手が玉以外の駒で1手指す。その手で先手玉を詰ませれば後手の勝ち。
+>
+> このフォルダの `patches/`・`docs/`・各スクリプト(`bonus.h`、`verify_bonus.py`、`match.py` など)は、初期版のものです(環境変数は `BONUS_RULE=normal|case2`)。初期版の体験アプリは、git のタグ `shoki-last` の `shogi_balance/play/` にあります。
+
+---
+
 # 後の先(ごのせん)ルール
 
 ## 体験アプリ(ブラウザで遊べます)
@@ -7,7 +18,7 @@
 - **ふたりで対局**: 1台の画面で交互に指します。
 - **後の先ルールを体験**: 後の先が使える局面から始まり、使える手(光っている駒がヒント)だけ指せます。
 
-手元で開くときは `python3 shogi_balance/play/serve.py`(AI対局はこの方法が必要。ふたりで対局と問題は [`index.html`](shogi_balance/play/web/index.html) を直接開いても遊べます)。使い方は [`shogi_balance/play/README.md`](shogi_balance/play/README.md) です。
+(初期版の体験アプリは、タグ `shoki-last` にあります。今の体験アプリは最上位の README を参照。)
 
 1枚まとめ: [`docs/go-no-sen-summary.pdf`](docs/go-no-sen-summary.pdf)
 
@@ -48,22 +59,18 @@
 - **後の先ルールを入れるだけで、先手の勝率は通常の57〜60%から48〜54%に下がり、互角に近づいた**。評価関数は後の先ルールを知らないのに、4つとも同じ向きに効いた。
 
 ### 再現の方法
-パッチは [`shogi_balance/patches/`](shogi_balance/patches/) にある(審判・探索・ビルドスクリプトの3本ずつ)。
-- やねうら王 9.96git(`e2cc021`)用: [`shogi_balance/patches/yaneuraou-996git/`](shogi_balance/patches/yaneuraou-996git/)
-- NAGISA_V3.1(タグ `nagisa-v3.1`)用: [`shogi_balance/patches/nagisa-v3.1-go-no-sen/`](shogi_balance/patches/nagisa-v3.1-go-no-sen/)
+パッチは [`patches/`](patches/) にある(審判・探索・ビルドスクリプトの3本ずつ)。
+- やねうら王 9.96git(`e2cc021`)用: [`patches/yaneuraou-996git/`](patches/yaneuraou-996git/)
+- NAGISA_V3.1(タグ `nagisa-v3.1`)用: [`patches/nagisa-v3.1-go-no-sen/`](patches/nagisa-v3.1-go-no-sen/)
 
-各フォルダの `build_auto.sh` を実行すると、ソースの取得からパッチ当て、ビルドまでを自動で行う(例: `shogi_balance/patches/yaneuraou-996git/build_auto.sh aoba`)。自己対局は `BONUS_RULE=normal|case2` で切り替える。
+各フォルダの `build_auto.sh` を実行すると、ソースの取得からパッチ当て、ビルドまでを自動で行う(例: `patches/yaneuraou-996git/build_auto.sh aoba`)。自己対局は `BONUS_RULE=normal|case2` で切り替える。
 
 ## 5. 今後の課題
 - **後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。**
 
 ## 実験コード
-[`shogi_balance/`](shogi_balance/)(中身と使い方は [`shogi_balance/README.md`](shogi_balance/README.md))
+[`shogi_balance/`](shogi_balance/)(中身と使い方は [`shogi_balance-README.md`](shogi_balance-README.md))
 
 ## ライセンスと第三者の成果物
 - このリポジトリは **GPL-3.0**([`LICENSE`](LICENSE))。Copyright (C) 2026 小笠原 <s.ogasawara8@gmail.com>
-- [`shogi_balance/patches/`](shogi_balance/patches/) は、やねうら王(GPL-3.0)のソースに当てる差分です。実験で使った評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。
-- [`shogi_balance/play/web/engine/`](shogi_balance/play/web/engine/) には、AI対局用のビルド済みファイルが入っています。
-  - `yaneuraou.*`: やねうら王(GPL-3.0)に後の先ルールのパッチを当てた WASM 版。対応するソースは、上流のコミット `78b7d6e7` と [`shogi_balance/patches/yaneuraou-head-go-no-sen/`](shogi_balance/patches/yaneuraou-head-go-no-sen/)(ビルド方法を含む)です。
-  - `nn.bin`、`progress.bin`: つようら王11mini(やねうら王プロジェクト、MIT License。[`LICENSE-tsuyoura.txt`](shogi_balance/play/LICENSE-tsuyoura.txt))。
-- 体験アプリ([`shogi_balance/play/web/`](shogi_balance/play/web/))の出題は、後の先ルール入りエンジンの自己対局の局面から作りました。
+- [`patches/`](patches/) は、やねうら王(GPL-3.0)のソースに当てる差分です。実験で使った評価関数の重み(AobaNNUE、水匠5)は**含みません**。重みの利用条件は、それぞれの配布元で確認してください。

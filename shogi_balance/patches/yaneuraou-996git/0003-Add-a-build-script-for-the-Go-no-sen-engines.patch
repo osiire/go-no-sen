@@ -1,0 +1,59 @@
+From 6d14f769115bce2ac4bb52b7c4f1f9eb187d7cdf Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
+Date: Mon, 21 Dec 2026 02:21:53 +0000
+Subject: [PATCH 3/3] Add a build script for the Go-no-sen engines
+
+Builds one engine per evaluation-function architecture (the architecture is
+fixed at compile time), from the same source and the same rule patches.
+The rule is chosen at run time with BONUS_RULE=normal|go-no-sen.
+---
+ tools/build/build_go_no_sen.sh | 37 ++++++++++++++++++++++++++++++++++
+ 1 file changed, 37 insertions(+)
+ create mode 100755 tools/build/build_go_no_sen.sh
+
+diff --git a/tools/build/build_go_no_sen.sh b/tools/build/build_go_no_sen.sh
+new file mode 100755
+index 00000000..af6a699f
+--- /dev/null
++++ b/tools/build/build_go_no_sen.sh
+@@ -0,0 +1,37 @@
++#!/bin/sh
++# Build YaneuraOu with the Go-no-sen rule for one evaluation function.
++# 後の先ルール入りのやねうら王を、評価関数の種類ごとにビルドする。
++#
++# Usage:
++#   tools/build/build_go_no_sen.sh <suisho5|aoba|tuyoura|EDITION> [OUTPUT]
++#
++#   suisho5  : YANEURAOU_ENGINE_NNUE                     (NNUE halfkp_256x2-32-32, e.g. Suisho5)
++#   aoba     : YANEURAOU_ENGINE_NNUE_HALFKP_768X2_16_64  (halfkp_768x2-16-64, e.g. AobaNNUE)
++#   tuyoura  : SFNN_ka2_4096_8_64_progress8              (e.g. Tsuyoura-ou 11mini)
++#   EDITION  : any other YANEURAOU_EDITION name is passed through as it is.
++#
++# OUTPUT defaults to ./YaneuraOu-go-no-sen-<name>. Environment variables (all optional):
++#   COMPILER (g++), TARGET_CPU (AVX2), JOBS (number of CPUs), PYTHON (python3), EXTRA_CPPFLAGS
++#
++# The evaluation function is not changed: the network is the one you give in the USI option EvalDir,
++# and it does not know about the rule. Select the rule at run time with the environment variable
++#   BONUS_RULE=normal|go-no-sen   (default: normal)
++# The edition decides the network architecture at compile time, so one binary runs one kind of network.
++set -e
++NAME=${1:?usage: build_go_no_sen.sh <suisho5|aoba|tuyoura|EDITION> [OUTPUT]}
++case "$NAME" in
++    suisho5) EDITION=YANEURAOU_ENGINE_NNUE ;;
++    aoba)    EDITION=YANEURAOU_ENGINE_NNUE_HALFKP_768X2_16_64 ;;
++    tuyoura) EDITION=SFNN_ka2_4096_8_64_progress8 ;;
++    *)       EDITION=$NAME ;;
++esac
++OUT=${2:-"$PWD/YaneuraOu-go-no-sen-$NAME"}
++case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac
++
++cd "$(dirname "$0")/../../source"
++JOBS=${JOBS:-$(nproc 2>/dev/null || echo 4)}
++make clean > /dev/null 2>&1 || true   # the object files depend on the edition
++make -j"$JOBS" tournament YANEURAOU_EDITION="$EDITION" COMPILER="${COMPILER:-g++}" \
++     TARGET_CPU="${TARGET_CPU:-AVX2}" PYTHON="${PYTHON:-python3}" EXTRA_CPPFLAGS="${EXTRA_CPPFLAGS:-}"
++cp YaneuraOu-by-gcc "$OUT"
++echo "built $OUT (edition $EDITION)"
+-- 
+2.53.0
+

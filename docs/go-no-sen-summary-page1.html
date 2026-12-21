@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 10mm 16mm; }
+body { font-family: "Noto Sans CJK JP","Noto Sans JP",sans-serif; font-size: 9.6pt; line-height: 1.5; color: #222; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 2px; }
+.ver { font-size: 8.5pt; color: #666; margin: 0 0 8px; }
+h2 { font-size: 12pt; border-left: 4px solid #2f5fa8; padding-left: 8px; margin: 9px 0 4px; }
+p { margin: 5px 0; } ul { margin: 4px 0; padding-left: 22px; } li { margin: 2px 0; }
+table { border-collapse: collapse; width: auto; margin: 6px auto; } th,td { white-space: nowrap; } th,td { padding-left: 14px !important; padding-right: 14px !important; } th,td { border: 1px solid #bbb; padding: 3px 8px; } th { background: #eef2f8; text-align: left; } td.n { text-align: right; }
+.cap { text-align: center; font-weight: bold; margin: 8px 0 2px; } .note { font-size: 8.5pt; color: #555; }
+</style></head><body>
+<h1>後の先(ごのせん)ルール</h1>
+<p class="ver">2026-12-21 時点</p>
+<h2>1. 目的</h2>
+<p>将棋は先手有利で、強いAI同士の対局ほど差が大きい。<b>後手に有利なルールを考案し、先後互角の戦いを実現したい。</p>
+<h2>2. 後の先ルールとは</h2>
+<p>基本は通常の将棋。ただし<b>後手が詰まされたときだけ</b>、後手は<b>王手を無視して、玉以外の駒で1手指せる</b>(玉は詰まされているので動かせない)。<b>その手で先手玉を詰ませれば後手の勝ち</b>、詰ませられなければ先手の勝ち。先手が詰まされたときは通常どおり先手の負け。武道の「後の先」(相手に先に攻めさせてから返して勝つ)から命名。</p>
+<p>そもそも、後手が詰まされた時点で後手は先手より指した手が1手少なく、それが不公平の根源ではないか。それなら、詰まされた後手にも、最後に1手だけ差し違える権利を与えればよいのではないか。この直感を元にしている。先手は先に手が指せる優位があるが、後手は最後に差し違えたら勝ちという優位を持つ。これらの特典同士がバランスすれば、将棋は不公平を解消できるのではないか。</p>
+<h2>3. どうやってバランスが取れるか(仕組み)</h2>
+<ul>
+<li>先手は、後手玉を詰ませても、その直後に後手の駒で自玉を詰まされる形が残っていれば勝ちきれない。先手は<b>「詰ます」だけでなく「詰ませた後も自玉が安全か」まで読む</b>必要があるので、先手の勝ちが減る。</li>
+<li>特典が実際に成立した対局は、4つの評価関数で各1000局を指して、0局だった。効果の大部分は、特典が成立する形を<b>探索が避ける</b>という読みの変化として出ている。</li>
+</ul>
+<h2>4. ここまでの結果</h2>
+<p>やねうら王(9.96git)と NAGISA_V3.1 に、後の先ルールの判定を入れた。<b>評価関数は元のまま</b>で、後の先ルールを学んでいない。</p>
+<div class="cap">同じ評価関数どうしの自己対局 (1手20万ノード、同じ序盤を通常と後の先の両方で使用)</div>
+<table><tr><th>評価関数</th><th>ルール</th><th>先手の 勝 / 敗 / 引き分け</th><th>先手の勝率</th></tr>
+<tr><td rowspan="2">水匠5</td><td>通常</td><td class="n">557勝 416敗 27分</td><td class="n">57.2% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">471勝 509敗 20分</td><td class="n"><b>48.1%</b> ±3.1</td></tr>
+<tr><td rowspan="2">AobaNNUE</td><td>通常</td><td class="n">579勝 394敗 27分</td><td class="n">59.5% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">486勝 483敗 31分</td><td class="n"><b>50.2%</b> ±3.1</td></tr>
+<tr><td rowspan="2">つようら王11mini</td><td>通常</td><td class="n">571勝 398敗 31分</td><td class="n">58.9% ±3.1</td></tr>
+<tr><td>後の先</td><td class="n">485勝 481敗 34分</td><td class="n"><b>50.2%</b> ±3.2</td></tr>
+<tr><td rowspan="2">NAGISA_V3.1</td><td>通常</td><td class="n">514勝 378敗 108分</td><td class="n">57.6% ±3.2</td></tr>
+<tr><td>後の先</td><td class="n">457勝 438敗 105分</td><td class="n"><b>51.1%</b> ±3.3</td></tr></table>
+<p class="note">「先手の勝率」=引き分けを除き、勝負がついた対局のうち先手が勝った割合(幅は95%の範囲)。</p>
+<p><b>分かったこと</b>:</p>
+<ul>
+<li>通常ルールでは、どの評価関数でも先手が57〜60%勝つ。</li>
+<li><b>後の先ルールを入れるだけで、先手の勝率は通常の57〜60%から48〜51%に下がり、互角に近づいた。</b>評価関数は後の先ルールを知らないのに、4つとも同じ向きに効いた。</li>
+</ul>
+<h2>5. 今後の課題</h2>
+<ul>
+<li><b>後の先ルールを学んだ強い評価関数で、先手の勝率がどうなるか。</b></li>
+</ul>
+</body></html>

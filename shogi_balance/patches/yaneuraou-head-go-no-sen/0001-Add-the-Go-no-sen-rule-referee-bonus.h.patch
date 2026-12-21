@@ -1,46 +1,48 @@
-From aa5248f9807c5e189e70a84cef9e1869a4cb1183 Mon Sep 17 00:00:00 2001
+From 4438c96ff442128a5ab60707d2b7fbefd8411d33 Mon Sep 17 00:00:00 2001
 From: =?UTF-8?q?=E5=B0=8F=E7=AC=A0=E5=8E=9F?= <s.ogasawara8@gmail.com>
-Date: Thu, 10 Dec 2026 12:58:20 +0000
+Date: Mon, 21 Dec 2026 07:48:45 +0000
 Subject: [PATCH 1/2] Add the Go-no-sen rule referee (bonus.h)
 
-Go-no-sen rule (case2): when Gote is checkmated, Sente captures Gote's
-king, then Gote, Sente and Gote each play one move. If Gote captures
-Sente's king on that last move Gote wins, otherwise Sente wins (pawn-drop
-mate stays illegal).
+Go-no-sen rule: when Gote is checkmated, Gote may still play one move,
+ignoring the check, with any piece except the king (the king is mated and
+does not move, but its attacks stay on the board). If that move checkmates
+Sente's king Gote wins, otherwise Sente wins. Sente cannot answer by
+capturing Gote's king. Pawn-drop mate stays illegal.
 
 bonus.h is a small self-contained referee that keeps working after a king
 has left the board. The rule is selected at run time by the environment
-variable BONUS_RULE=normal|case2 (default normal). Nothing calls it yet;
-the search side is the next patch.
+variable BONUS_RULE=normal|go-no-sen (default normal; the default can be
+changed at build time with -DBONUS_RULE_DEFAULT=1 for environments without
+environment variables, such as WASM). Nothing calls it yet; the search side
+is the next patch.
 ---
- source/bonus.h | 220 +++++++++++++++++++++++++++++++++++++++++++++++++
- 1 file changed, 220 insertions(+)
+ source/bonus.h | 207 +++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 207 insertions(+)
  create mode 100644 source/bonus.h
 
 diff --git a/source/bonus.h b/source/bonus.h
 new file mode 100644
-index 00000000..bb46c127
+index 00000000..d37d7c7f
 --- /dev/null
 +++ b/source/bonus.h
-@@ -0,0 +1,220 @@
+@@ -0,0 +1,207 @@
 +// Go-no-sen rule (Gote's last-move bonus): a rule experiment to offset Sente's first-move advantage.
-+// Selected at run time by the environment variable BONUS_RULE=normal|case2 (default: normal).
-+//   normal: ordinary shogi.
-+//   case2 : the "Go-no-sen" rule. If Gote is checkmated, Sente captures Gote's king, then Gote, Sente and
-+//           Gote each play one move; if Gote captures Sente's king on that last move, Gote wins, otherwise
-+//           Sente wins. During the sequence Gote has no king, so leaving a check is allowed; double pawns,
-+//           dead-end pieces and pawn-drop mate stay illegal.
-+//   case1 : an abandoned variant, kept for experiments.
-+// This header is only the referee: a small self-contained board that keeps working after a king is gone.
-+// The search side is in the next patch.
++// Selected at run time by the environment variable BONUS_RULE=normal|go-no-sen (default: normal).
++//   normal    : ordinary shogi.
++//   go-no-sen : the "Go-no-sen" rule. If Gote is checkmated, Gote may still play one move, ignoring the
++//               check. The move must not be made by the king (the king is mated and does not move),
++//               though its attacks stay on the board. If that move checkmates Sente's king, Gote wins;
++//               otherwise Sente wins. Sente cannot answer by capturing Gote's king. Double pawns,
++//               dead-end pieces and pawn-drop mate stay illegal.
++// This header is only the referee: a small self-contained board. The search side is in the next patch.
 +//
 +// 後手の特典ルール(先手有利を打ち消す実験)。環境変数 BONUS_RULE で選ぶ。
-+//   normal : 通常の将棋
-+//   case1  : 王手放置は自由。後手玉が取られた直後に後手が先手玉を取れれば後手勝ち
-+//   case2  : 王手放置は反則。後手が詰まされたら先手が玉を取り、後手の一手、
-+//            先手の一手のあと、後手が先手玉を取れれば後手勝ち(後手2手目)
-+// 先手=BLACK、後手=WHITE。仕様は ../docs/go-no-sen-rule.md。case2 の特典中の後手は
-+// 玉がないので王手放置の制約なし。二歩・行き所のない駒・打ち歩詰めは禁止のまま。
++//   normal    : 通常の将棋
++//   go-no-sen : 後の先ルール。後手が詰まされたとき、後手は王手を無視して玉以外の駒で1手指せる
++//               (玉は詰まされているので動かせない。利きは残る)。その手で先手玉を詰ませれば後手の勝ち、
++//               詰ませられなければ先手の勝ち。先手は後手玉を取って王手を外すことはできない。
++//               二歩・行き所のない駒・打ち歩詰めは禁止のまま。
++// 先手=BLACK、後手=WHITE。仕様は ../docs/go-no-sen-rule.md。
 +#ifndef SHOGI_BONUS_H
 +#define SHOGI_BONUS_H
 +#include <cstdlib>
@@ -51,9 +53,13 @@ index 00000000..bb46c127
 +
 +inline int read_rule() {
 +    const char* e = std::getenv("BONUS_RULE");
-+    if (!e || !std::strcmp(e, "normal")) return 0;
-+    if (!std::strcmp(e, "case1")) return 1;
-+    if (!std::strcmp(e, "case2")) return 2;
++    // 環境変数を渡せない環境(WASM)向けに、ビルド時に -DBONUS_RULE_DEFAULT=1 で既定を変えられる
++#ifndef BONUS_RULE_DEFAULT
++#define BONUS_RULE_DEFAULT 0
++#endif
++    if (!e) return BONUS_RULE_DEFAULT;
++    if (!std::strcmp(e, "normal")) return 0;
++    if (!std::strcmp(e, "go-no-sen")) return 1;
 +    std::abort();
 +}
 +inline const int RULE = read_rule();
@@ -185,43 +191,27 @@ index 00000000..bb46c127
 +    return q;
 +}
 +
-+// case1: 先手番。後手玉を取っても先手玉が安全な取り方があるか
-+inline bool sente_can_capture_safely(const Board& b) {
-+    int gk = find_king(b, 1);
-+    if (!attacked(b, gk, 0)) return false;
-+    return each_move(b, 0, [&](const Mv& m) {
-+        if (m.from < 0 || m.to != gk) return false;
-+        Board q = make(b, 0, m);
-+        return !attacked(q, find_king(q, 0), 1);
-+    });
-+}
-+
-+// 後手の一手のあと、先手がどう指しても先手玉が取れる形が作れるか
-+inline bool gote_has_unstoppable(const Board& a) {
++// 後の先ルール: 後手が詰んでいる局面(a)。後手が玉以外の駒で王手放置の1手を指し、先手を詰ませられれば true。
++// 後手玉は動かさないが、利きは残る。先手は後手玉を取って王手を外すことはできない。打ち歩詰めは反則。
++inline bool gote_bonus_wins(const Board& a) {
 +    int sk = find_king(a, 0);
 +    return each_move(a, 1, [&](const Mv& g) {
-+        if (g.from >= 0 && g.to == sk) return true;  // 後手が先手玉を直接取る(後手の勝ち)
++        if (g.from >= 0 && g.piece == K) return false;  // 後手玉は詰んでいるので動かせない
++        if (g.from >= 0 && g.to == sk) return true;
 +        Board q = make(a, 1, g);
++        int gk = find_king(q, 1);
++        Board nk = q;
++        nk.bd[gk] = -N;  // 後手玉を、隣に利かず、走り駒を遮る駒に置き換えて、玉以外の王手があるかを見る
++        if (!attacked(nk, sk, 1)) return false;
 +        bool escape = each_move(q, 0, [&](const Mv& s) {
++            if (s.to == gk) return false;
 +            Board z = make(q, 0, s);
 +            return !attacked(z, find_king(z, 0), 1);
 +        });
-+        // 打ち歩詰めは反則: 打った歩自身が先手玉に王手をかけ(後手の歩は次の段の駒に利く)、逃れる手がない
-+        if (!escape && g.from < 0 && g.piece == P && g.to + 9 == find_king(q, 0)) return false;
++        // 打ち歩詰めは反則: 打った歩が先手玉に王手をかけ(後手の歩は次の段の駒に利く)、逃れる手がない
++        if (!escape && g.from < 0 && g.piece == P && g.to + 9 == sk) return false;
 +        return !escape;
 +    });
-+}
-+
-+// case2: 後手が詰んでいる局面。先手がどの取り方をしても後手が勝てるなら true
-+inline bool gote_bonus_wins(const Board& b) {
-+    int gk = find_king(b, 1);
-+    bool any = false;
-+    bool sente_has_way = each_move(b, 0, [&](const Mv& m) {
-+        if (m.from < 0 || m.to != gk) return false;
-+        any = true;
-+        return !gote_has_unstoppable(make(b, 0, m));  // この取り方なら先手の勝ち
-+    });
-+    return any && !sente_has_way;
 +}
 +
 +#ifdef SHOGI_ENGINE_BUILD_TYPES

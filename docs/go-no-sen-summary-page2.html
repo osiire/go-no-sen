@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 14mm 16mm; }
+body { font-family: "Noto Sans CJK JP","Noto Sans JP",sans-serif; font-size: 10.5pt; line-height: 1.55; color: #222; margin: 0; }
+h1 { font-size: 17pt; margin: 0 0 2px; }
+.ver { font-size: 8.5pt; color: #666; margin: 0 0 10px; }
+h2 { font-size: 12.5pt; border-left: 4px solid #2f5fa8; padding-left: 8px; margin: 14px 0 6px; }
+p { margin: 5px 0; } ol, ul { margin: 4px 0 4px 8px; padding-left: 22px; } li { margin: 2px 0; }
+</style></head><body>
+<h1>後の先(ごのせん)ルール 仕様 / Go-no-sen Rule</h1>
+<p class="ver">版 / Version: v1.0, 2026-12-21</p>
+<h2>日本語</h2>
+<p><b>後の先(ごのせん)</b>。武道で、相手に先に攻めさせてから返して勝つ意味。後手だけが最後に特典を持ち、先手有利を打ち消す。</p>
+<p>基本は通常の将棋と同じ。ただし、<b>後手が詰まされたとき</b>(後手番で、王手がかかっていて、合法手がない)だけ、次のとおり決める。先手が詰まされたときは、通常どおり先手の負け。</p>
+<ol>
+<li>後手が、<b>王手を無視して</b>1手指せる。ただし玉は動かせない(玉はすでに詰まされているので)。玉以外の駒の、盤上の手か持ち駒を打つ手を、通常の駒の動きで指す。打ち歩詰め・二歩・行き所のない駒は、通常どおり反則。</li>
+<li>その手で、先手玉が<b>後手玉以外の駒</b>に王手され、先手に王手を外す手(玉を逃がす、王手の駒を取る、合駒をする)がなければ、先手玉を詰ませたことになり、<b>後手の勝ち</b>。そうでなければ<b>先手の勝ち</b>。</li>
+</ol>
+<p>後手が動かした駒のために、後手玉の前をふさいでいた線が開いて、先手玉が王手される(開き王手)のも認める。後手玉の利きは、盤に残っている。</p>
+<p>手数制限がある場合、この間の手は手数に数えない。</p>
+<h2>English</h2>
+<p><b>Go-no-sen</b> (後の先, "the counter after the opponent's attack"). A martial-arts term: let the opponent attack first, then answer and win. Only Gote (the second player) gets a final bonus, which offsets Sente's (the first player's) advantage.</p>
+<p>Basically standard shogi, except when <b>Gote is checkmated</b> (Gote to move, in check, no legal move). If Sente is checkmated, Sente loses as usual.</p>
+<ol>
+<li>Gote may play <b>one move, ignoring the check</b>, with any piece <b>except the king</b> (the king is already mated and does not move). The move is a board move or a drop of the piece type's usual kind. Pawn-drop mate, double pawns and dead-end pieces stay illegal.</li>
+<li>If after that move Sente's king is attacked by a piece <b>other than Gote's king</b>, and Sente has no move that removes the check (move the king, capture the checking piece, or interpose), Sente is checkmated and <b>Gote wins</b>. Otherwise <b>Sente wins</b>.</li>
+</ol>
+<p>A move by a Gote piece that opens a line (a discovered check) is allowed. Gote's king stays on the board and keeps its attacks.</p>
+<p>If there is a move limit, this move does not count toward it.</p>
+</body></html>

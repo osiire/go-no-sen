@@ -12,13 +12,13 @@
 ## ふたりで対局(初手から)
 「遊び方」で「ふたりで対局」を選んで「開始」を押すと、1台の画面で交互に指す(AIはなし)。
 - 通常の手は合法手だけ指せる。二歩・打ち歩詰め・王手放置は指せない。千日手(連続王手は王手した側の負け)、入玉宣言(27点法)、投了、盤の反転あり。手数の上限はない。
-- 後手が詰まされると特典に進む。後手の1手で決まる。先手玉を取るか、先手に逃れる手がなければ後手の勝ち。そうでなければ先手の勝ち(`docs/go-no-sen-rule.md` v0.2 のとおり)。
+- 後手が詰まされると特典に進む。後手が、王手を無視して(玉は動かせない)1手指す。先手玉が後手玉以外の駒に王手され、先手に王手を外す手がなければ後手の勝ち。そうでなければ先手の勝ち(`docs/go-no-sen-rule.md` v1.0 のとおり)。先手が2手指すことはない。
 - 途中の局面からのやり直しは、棋譜をクリックして「ここから指し直す」。ページを閉じると対局は残らない。
 
 ## AIと対局
 後の先パッチ入りのやねうら王(WASM)と、つようら王11mini がブラウザの中で指す。`index.html` を直接開くと使えない。
 
-1. ビルド済みのエンジンと評価関数は `web/engine/` に入っている。作り直すときは `patches/yaneuraou-head-go-no-sen/README.md` の手順でビルドし、`play/setup_engine.sh <ビルドの出力フォルダ> <評価関数のフォルダ>` を実行する。
+1. ビルド済みのエンジンと評価関数は `web/engine/` に入っている。作り直すときは `patches/yaneuraou-head-go-no-sen/README.md` の手順でビルドし、`play/setup_engine.sh <ビルドの出力フォルダ> <評価関数のフォルダ>` を実行する。(2026-12-21 に、今の後の先のパッチで作り直した。)
 2. `python3 shogi_balance/play/serve.py` を実行する(ブラウザが開く。終了は Ctrl+C)。
 3. 「遊び方」で「AIと対局」を選び、強さと手番を決めて「開始」。
 
@@ -46,11 +46,13 @@ GitHub Pages ではヘッダーを指定できないので、`web/coi-sw.js`(サ
 - 棋譜は盤の右(狭い画面では下)に出る。棋譜の手をクリックするか ←→ キーで、過去の局面を見られる(盤は操作できない)。「ここから指し直す」でその局面からやり直し、「現在に戻る」で元に戻る。
 
 ## 出題の作り直し
-1. `cd shogi_balance && g++ -O2 -std=c++17 -o work/bonus_check play/bonus_check.cpp`(特典判定の高速版。`bonus.h` を使う)
-2. `deps/venv/bin/python -I play/gen_puzzles.py play/data/puzzles.json 3`(自己対局 `results/case2_*.jsonl` から。3プロセスで約3分。`taskset`・`nice` で軽くすること。生成ループが走っている間は負荷に注意)
+1. `cd shogi_balance && g++ -O2 -std=c++17 -I . -o work/go_no_sen_judge tests/go_no_sen_judge.cpp`(特典判定。`bonus.h` を使う)
+2. `python3 -I play/gen_puzzles.py play/data/puzzles.json 3 <自己対局の結果.jsonl> ...`(`selfplay.py` の結果から。先手が勝って、最後に後手が詰まされた対局の終盤を調べる。`cshogi` が要る。`taskset`・`nice` で軽くすること)
 3. `python3 play/build_web.py`(間引いて `web/puzzles.js` を作る)
 
+今の出題(2026-12-21)は、4つの評価関数の自己対局(各1000局、後の先)のうち、つようら王11mini・AobaNNUE・NAGISA の対局から作った(後手番224問、先手番85問)。
+
 ## 中身
-- `gen_puzzles.py`: 後手番(後手1手→先手が詰ます)と先手番(先手→後手→先手が詰ます)の出題を探索。木に「使える手」を入れる。特典の判定は C++ 版(`verify_bonus.py` の Python 版と13,141局面で一致を確認)。
+- `gen_puzzles.py`: 後手番(後手1手→先手が詰ます)と先手番(先手→後手→先手が詰ます)の出題を探索。木に「使える手」を入れる。特典の判定は C++ 版(`bonus.h`)。
 - `build_web.py`: 先手番は使える1手目が15手を超える問題を除く。AIが選ぶ手は間引く。
-- `web/index.html`: 盤・持ち駒・ヒント(使える手の駒が光る)・特典の場面。本筋は木で判定し、特典の場面だけ擬似合法手を生成(`verify_bonus.py` の移植)。
+- `web/index.html`: 盤・持ち駒・ヒント(使える手の駒が光る)・特典の場面。本筋は木で判定し、特典の場面だけ擬似合法手を生成(`bonus.h` の判定の移植。固定データ141局面で C++ 版と一致を `tests/test_web_rules.py` で確認)。
