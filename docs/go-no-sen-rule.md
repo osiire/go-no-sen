@@ -12,9 +12,7 @@
 基本は通常の将棋と同じ。ただし、**後手が詰まされたとき**(後手番で、王手がかかっていて、合法手がない)だけ、次のとおり決める。先手が詰まされたときは、通常どおり先手の負け。
 
 1. 後手が、**王手を無視して**1手指せる。ただし玉は動かせない(玉はすでに詰まされているので)。玉以外の駒の、盤上の手か持ち駒を打つ手を、通常の駒の動きで指す。打ち歩詰め・二歩・行き所のない駒は、通常どおり反則。
-2. その手で、先手玉が**後手玉以外の駒**に王手され、先手に王手を外す手(玉を逃がす、王手の駒を取る、合駒をする)がなければ、先手玉を詰ませたことになり、**後手の勝ち**。そうでなければ**先手の勝ち**。
-
-後手が動かした駒のために、後手玉の前をふさいでいた線が開いて、先手玉が王手される(開き王手)のも認める。後手玉の利きは、盤に残っている。
+2. その手で、先手玉が王手され、先手に王手を外す手(玉を逃がす、王手の駒を取る、合駒をする)がなければ、**後手の勝ち**。そうでなければ**先手の勝ち**。
 
 手数制限がある場合、この間の手は手数に数えない。
 
@@ -32,9 +30,7 @@
 Basically standard shogi, except when **Gote is checkmated** (Gote to move, in check, no legal move). If Sente is checkmated, Sente loses as usual.
 
 1. Gote may play **one move, ignoring the check**, with any piece **except the king** (the king is already mated and does not move). The move is a board move or a drop of the piece type's usual kind. Pawn-drop mate, double pawns and dead-end pieces stay illegal.
-2. If after that move Sente's king is attacked by a piece **other than Gote's king**, and Sente has no move that removes the check (move the king, capture the checking piece, or interpose), Sente is checkmated and **Gote wins**. Otherwise **Sente wins**.
-
-A move by a Gote piece that opens a line (a discovered check) is allowed. Gote's king stays on the board and keeps its attacks.
+2. If after that move Sente's king is in check, and Sente has no move that removes the check (move the king, capture the checking piece, or interpose), **Gote wins**. Otherwise **Sente wins**.
 
 If there is a move limit, this move does not count toward it.
 
